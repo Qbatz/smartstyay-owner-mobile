@@ -13,6 +13,7 @@ export const SettingProvider = ({ children }) => {
   const [invoiceReports, setInvoiceReports] = useState(null);
   const [currentPlan, setCurrentPlan] = useState(null);
   const [billingRuleData, setBillingRuleData] = useState("")
+  const [consolidateInvoice,setConsolidatedInvoice]=useState(null)
 
   const getElectricity = async (hostelId) => {
     try {
@@ -1291,12 +1292,41 @@ export const SettingProvider = ({ children }) => {
     }
   };
 
+  const consolidatedInvoiceList=async(hostelId,filters)=>{
+
+    const axios= getAxios();
+
+    const params={}
+
+    try{
+      const res= await axios.post(`/v2/reports/invoice/consolidated/${hostelId}`,{})
+      console.log("kirpa",res)
+      if(res.status ===200){
+        setConsolidatedInvoice(res?.data)
+      }
+        return {
+        success: true,
+        data: res.data,
+      };
+    }catch(error){
+       console.log(
+        "TENANT REPORT DOWNLOAD ERROR →",
+        error.response?.data || error.message
+      );
+
+      return {
+        success: false,
+        data: error.response?.data || error.message,
+      };
+    }
+  }
+
   return (
     <ElectricityContext.Provider value={{
       getElectricity, updateElectricity, changeRoomHostelElectricity, getBillingConfig, addBillingRecurring, getRoleByHostel,
       getRoleModules, addRole, updateRole, deleteRole, loading, setLoading, getUsersByHostel, addUser, updateUser, deleteUser, getReportsByHostel, Reportsdetails, GetInvoiceReports, invoiceReports, getTenantRegisterReport, GetExpenseRegisterReport, getReceiptRegisterReport, downloadReceiptReport,
       downloadExpenseReport, downloadInvoiceReport, getHostelPlans, getCurrentHostelPlan, NewupdateElectricityRule, postSubscription, verfiyPayment, currentPlan, downloadSubscriptionBill, billingRuleData,
-      getTenantReportDownload,
+      getTenantReportDownload,consolidatedInvoiceList,consolidateInvoice
     }}>
       {children}
     </ElectricityContext.Provider>
