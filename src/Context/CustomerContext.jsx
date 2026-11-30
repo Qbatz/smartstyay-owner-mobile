@@ -840,6 +840,42 @@ export const CustomerProvider = ({ children }) => {
       setLoading(false);
     }
   };
+  const removeTenantProfilePicture = async (hostelId, customerId) => {
+    if (!hostelId || !customerId) {
+      return { success: false, message: "Missing hostel or tenant details" };
+    }
+
+    try {
+      setLoading(true);
+      setErrorMsg("");
+      const token = await retriveData("token");
+      const axios = getAxios();
+      const res = await axios.delete(
+        `/v3/customers/profile-pic/${hostelId}/${customerId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      console.log("REMOVE PROFILE PIC RESPONSE:", res);
+      if (res.status === 200) {
+        return { success: true };
+      }
+      return { success: false, message: "Unable to remove profile picture" };
+    } catch (error) {
+      if (error?.response?.status === 401) {
+        await AutoLogout(loginContext);
+      }
+      const message = error?.response?.data?.message;
+      return {
+        success: false,
+        message: typeof message === "string" && message.trim()
+          ? message
+          : "Unable to remove profile picture",
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const editBasicDetails = async (customerId, payloads, profilePic = null) => {
     try {
       setLoading(true);
@@ -916,9 +952,14 @@ export const CustomerProvider = ({ children }) => {
     if (isLoadMore) {
       setVendorLoadingMore(true);
     } else {
+      // New list (initial load / filter / reset): start again from page 1.
       vendorFiltersRef.current = filters || {};
       vendorPageRef.current = 1;
-      vendorHasMoreRef.current = false;
+      vendorHasMoreRef.current = true; // confirmed from totalPages when the response arrives
+      // A load-more that was still in flight is superseded by this request and
+      // its finally won't run the reset (stale requestId) — clear it here,
+      // otherwise vendorLoadingMore stays true and blocks all further paging.
+      setVendorLoadingMore(false);
       setLoading(true);
       setVendorList([]);
     }
@@ -1033,12 +1074,18 @@ export const CustomerProvider = ({ children }) => {
         };
       }
 
+      if (!isLoadMore) vendorHasMoreRef.current = false;
       return { success: false };
     } catch (err) {
       console.log(
         "Vendor list error:",
         err?.response?.data || err
       );
+
+      // Don't try to page past a failed page-1 load
+      if (!isLoadMore && requestId === vendorRequestIdRef.current) {
+        vendorHasMoreRef.current = false;
+      }
 
       if (err?.response?.status === 401) {
         await AutoLogout(loginContext);
@@ -2832,7 +2879,7 @@ export const CustomerProvider = ({ children }) => {
         getCustomerDetails,
         moveToNoticePeriod,
         bookCustomer, cancelCheckout, getSettlementByCustomerId, submitSettlement, initializeCheckout, confirmCheckout,
-        initializeCheckIn, bookedCheckInCustomer, initializeCancelBooking, cancelBooking, getCheckoutCustomersByHostel, editBasicDetails, editJoiningDate, editRentalAmount, editAdvanceAmount, assignAmenitiesForTenant, initializeCancelCheckout,
+        initializeCheckIn, bookedCheckInCustomer, initializeCancelBooking, cancelBooking, getCheckoutCustomersByHostel, editBasicDetails, removeTenantProfilePicture, editJoiningDate, editRentalAmount, editAdvanceAmount, assignAmenitiesForTenant, initializeCancelCheckout,
         addVendor, updateVendor, vendorList, setVendorList,
         getVendorList, LoadMoreVendorList, vendorLoadingMore, deleteVendor, getDashboardByHostel, AddManualDocument, deleteManualDocument, AddAdditionalContacts, addExpense, settleExpense, settleVendorPayment, RequestKYC,
         AddTenantDraft, TenantCheckIn, UpdateTenantDraft, SearchCustomer,

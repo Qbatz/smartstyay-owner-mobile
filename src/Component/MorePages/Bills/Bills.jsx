@@ -135,13 +135,16 @@ export default function BillsDesign({ route }) {
     (state) => state.routes[state.index]?.name
   );
 
-  const { BillDetails, loading, GetAllBillDetails, setBillDetails,
+  const { BillDetails, loading: contextLoading, GetAllBillDetails, setBillDetails,
     RecordPayment, GetInitializeRefundDetails, CreateRefund, refundError
     , GetRecurringBills, recurringBills, BillPdfdetails, getBillsPdfDetails, getReceiptPdfDetails, downloadReceipt, DeleteReceipt,
     downloadBill, shareBillOnWhatsapp, shareReceiptOnWhatsapp, GetReceiptsList, receiptsList, MarkBillAsUnpaid,
     GetAdvanceCreditDetails, advanceCreditDetails, GetInitializeAdvanceRedeem, ReceiptFilter,
     GetInitializeRecordPaymentDetails, GetInitializeDiscountDetails, GetAdvanceBookingBills, GetRecurringInvoicesForReview,
-    availablerecurringInvoices, onlyBillList, deleteInvoice } = useContext(BillContext)
+    availablerecurringInvoices, onlyBillList, deleteInvoice, lastBillFilters } = useContext(BillContext)
+  // Main (centre) loader for first load / filter / reset. Load-more uses `refreshing` (bottom loader).
+  const [billsListLoading, setBillsListLoading] = useState(false)
+  const loading = contextLoading || billsListLoading;
 
   const { activeHostelId } = useContext(CommonContexts);
   const { bankList, getBankListByHostel } = useContext(BankingContext)
@@ -322,6 +325,31 @@ export default function BillsDesign({ route }) {
   const [createdBy, setCreatedBy] = useState([]);
   const [appliedFilters, setAppliedFilters] = useState(null);
   const [receiptAppliedFilters, setReceiptAppliedFilters] = useState(null);
+
+  // Receipt quick filters (top chips) — they write into receiptAppliedFilters,
+  // the same object the full ReceiptFilterSheet uses, so both stay in sync.
+  const [receiptTypeSheetOpen, setReceiptTypeSheetOpen] = useState(false);
+  const [receiptPeriodSheetOpen, setReceiptPeriodSheetOpen] = useState(false);
+  const [tempReceiptType, setTempReceiptType] = useState([]);
+  const [tempReceiptPeriod, setTempReceiptPeriod] = useState([]);
+
+  // Full-screen loader while a receipt quick filter / reset reloads page 1,
+  // so the old list isn't shown under the new filter chips.
+  const [receiptFilterLoading, setReceiptFilterLoading] = useState(false);
+  const receiptFilterReqRef = useRef(0);
+
+  const withReceiptLoader = async (task) => {
+    const reqId = ++receiptFilterReqRef.current;
+    setReceiptFilterLoading(true);
+    try {
+      return await task();
+    } finally {
+      // Only the latest request turns the loader off
+      if (reqId === receiptFilterReqRef.current) {
+        setReceiptFilterLoading(false);
+      }
+    }
+  };
   // const [retainerAppliedFilter, setRetainerAppliedFilters] = useState(null)
   const [filterError, setFilterError] = useState("");
   const [showUnpaidModal, setShowUnpaidModal] = useState(false)
@@ -365,6 +393,36 @@ export default function BillsDesign({ route }) {
   const [refreshing, setRefreshing] = useState(false)
   const onEndReachedCalledDuringMomentum = useRef(true);
   const isFetchingBills = useRef(false);
+  const BILLS_PAGE_SIZE = 10;
+  const billsRequestId = useRef(0);
+  const emptyPageAtCount = useRef(-1); // stop retrying when a page came back empty
+
+  // Paging is derived from what is actually loaded (works no matter which screen
+  // fetched page 1, and even if the server uses its own page size).
+  const billsSummary = BillDetails?.paginationSummary || {};
+  const billsPageSize = Number(billsSummary.pageSize) || BILLS_PAGE_SIZE;
+  const billsTotalItems = billsSummary.totalItems;
+  const loadedBillsCount = onlyBillList?.length || 0;
+  const canLoadMoreBills =
+    loadedBillsCount > 0 &&
+    emptyPageAtCount.current !== loadedBillsCount &&
+    (billsTotalItems != null ? loadedBillsCount < billsTotalItems : loadedBillsCount % billsPageSize === 0);
+
+  // Always (re)load the invoice list from page 1 (10 rows) with the given filters.
+  // Shows the main centre loader unless showLoader is false (e.g. while typing a search).
+  const loadFirstBillsPage = async (filters = {}, { showLoader = true } = {}) => {
+    const { page, size, ...rest } = filters || {};
+    const requestId = ++billsRequestId.current;
+    emptyPageAtCount.current = -1;
+    setBillsPage(1);
+    setHasMoreBills(true);
+    if (showLoader) setBillsListLoading(true);
+    try {
+      return await GetAllBillDetails(activeHostelId, { ...rest, page: 1, size: BILLS_PAGE_SIZE });
+    } finally {
+      if (requestId === billsRequestId.current) setBillsListLoading(false);
+    }
+  };
 
 
   const isSettlementBill =
@@ -447,11 +505,7 @@ export default function BillsDesign({ route }) {
       activeHostelId &&
       canReadInvoice
     ) {
-      const filters = {
-        page: 1,
-        size: 30
-      }
-      GetAllBillDetails(activeHostelId, filters);
+      loadFirstBillsPage();
     } else if (!activeHostelId || !canReadInvoice) {
       setBillDetails([]);
     }
@@ -538,7 +592,8 @@ export default function BillsDesign({ route }) {
       showReceiptDetails ||
       showRecordPayment ||
       showRefundPayment ||
-      showRecuringBillDetail || statusSheetOpen || typeSheetOpen || modesheetOpen
+      showRecuringBillDetail || statusSheetOpen || typeSheetOpen || modesheetOpen ||
+      receiptTypeSheetOpen || receiptPeriodSheetOpen
     ) {
       setShowTabBar(false)
     } else {
@@ -549,7 +604,8 @@ export default function BillsDesign({ route }) {
     showReceiptDetails,
     showRecordPayment,
     showRefundPayment,
-    showRecuringBillDetail, statusSheetOpen, typeSheetOpen, modesheetOpen])
+    showRecuringBillDetail, statusSheetOpen, typeSheetOpen, modesheetOpen,
+    receiptTypeSheetOpen, receiptPeriodSheetOpen])
 
 
   useLayoutEffect(() => {
@@ -1810,7 +1866,7 @@ export default function BillsDesign({ route }) {
       });
 
       if (res.success) {
-        await GetAllBillDetails(activeHostelId);
+        await loadFirstBillsPage();
         setShowBillDetails(false)
         setShowRecordPayment(false);
 
@@ -1871,7 +1927,7 @@ export default function BillsDesign({ route }) {
         search: text || "",
       };
 
-      GetAllBillDetails(activeHostelId, filters);
+      loadFirstBillsPage(filters, { showLoader: false });
     }, 10);
 
   };
@@ -2035,7 +2091,7 @@ export default function BillsDesign({ route }) {
       return;
     }
 
-    await GetAllBillDetails(activeHostelId, filters);
+    await loadFirstBillsPage(filters);
 
     setAppliedFilters(filters);
 
@@ -2059,7 +2115,7 @@ export default function BillsDesign({ route }) {
       createdBy: selectedCreatedBy,
     };
 
-    await GetAllBillDetails(activeHostelId, filters);
+    await loadFirstBillsPage(filters);
 
     setAppliedFilters(filters);
   };
@@ -2099,18 +2155,85 @@ export default function BillsDesign({ route }) {
 
     setAppliedFilters(null);
     setFilterError("");
+    setSearchText("");
 
-    await GetAllBillDetails(activeHostelId);
+    await loadFirstBillsPage();
   };
 
   const handleReceiptResetFilters = async () => {
     if (!canReadReceipt) return;
 
     setReceiptAppliedFilters(null);
+    setTempReceiptType([]);
+    setTempReceiptPeriod([]);
 
-    await ReceiptFilter({
-      hostelId: activeHostelId,
-    });
+    // Always restart from the first page
+    await withReceiptLoader(() =>
+      ReceiptFilter({
+        hostelId: activeHostelId,
+        page: 1,
+        size: 20,
+      })
+    );
+  };
+
+  const EMPTY_RECEIPT_FILTERS = {
+    startDate: null,
+    endDate: null,
+    paymentStatus: [],
+    type: [],
+    modes: [],
+    collectedBy: [],
+    period: "",
+    minAmount: null,
+    maxAmount: null,
+  };
+
+  const receiptFilterOptions = receiptsList?.filterOptions || {};
+  const receiptTypeOptions = (receiptFilterOptions.invoiceType || []).map((i) => ({
+    label: i?.name,
+    value: i?.type,
+  }));
+  const receiptPeriodOptions = (receiptFilterOptions.period || []).map((i) => ({
+    label: i?.name,
+    value: i?.type,
+  }));
+
+  const getReceiptOptionLabel = (options, value) =>
+    options.find((o) => o.value === value)?.label || value;
+
+  // Merge a change into the applied receipt filters and reload from page 1.
+  const applyReceiptQuickFilter = async (changes) => {
+    if (!canReadReceipt) return;
+
+    const next = { ...EMPTY_RECEIPT_FILTERS, ...(receiptAppliedFilters || {}), ...changes };
+
+    const hasAnyFilter =
+      next.startDate ||
+      next.endDate ||
+      next.paymentStatus?.length > 0 ||
+      next.type?.length > 0 ||
+      next.modes?.length > 0 ||
+      next.collectedBy?.length > 0 ||
+      !!next.period ||
+      !!next.minAmount?.toString().trim() ||
+      !!next.maxAmount?.toString().trim();
+
+    setReceiptAppliedFilters(hasAnyFilter ? next : null);
+
+    await withReceiptLoader(() =>
+      ReceiptFilter({
+        hostelId: activeHostelId,
+        page: 1,
+        size: 20,
+        period: next.period || "",
+        invoiceType: next.type?.length > 0 ? next.type : undefined,
+        bankIds: next.modes?.length > 0 ? next.modes : undefined,
+        collectedBy: next.collectedBy?.length > 0 ? next.collectedBy : undefined,
+        minAmount: next.minAmount != null ? next.minAmount : null,
+        maxAmount: next.maxAmount != null ? next.maxAmount : null,
+      })
+    );
   };
 
   const handleRetainerResetFilter = async () => {
@@ -2859,7 +2982,7 @@ export default function BillsDesign({ route }) {
         setShowBillDetails(false);
         setShowRefundPayment(false);
 
-        await GetAllBillDetails(activeHostelId);
+        await loadFirstBillsPage();
 
         resetRefundForm();
 
@@ -2968,11 +3091,17 @@ export default function BillsDesign({ route }) {
     setSearchText("");
 
     if (activeTab === "Receipt") {
+      // Quick filters / sheet filters don't carry over between tab visits
+      setReceiptAppliedFilters(null);
+      setTempReceiptType([]);
+      setTempReceiptPeriod([]);
+
+      // size must match Receipt.jsx "load more" (20), otherwise page 2 skips rows
       ReceiptFilter({
         hostelId: activeHostelId,
         keyword: "",
         page: 1,
-        size: 10,
+        size: 20,
       });
     }
   }, [activeTab])
@@ -3016,7 +3145,7 @@ export default function BillsDesign({ route }) {
     setActiveTab(tab)
 
     if (tab === "Invoices") {
-      GetAllBillDetails(activeHostelId)
+      loadFirstBillsPage()
     }
     if (tab === "Receipt") {
       // GetAllBillDetails(activeHostelId)
@@ -3210,43 +3339,32 @@ export default function BillsDesign({ route }) {
       return;
     }
 
-    if (!isRefresh && !hasMoreBills) {
+    if (!isRefresh && !canLoadMoreBills) {
       return;
     }
 
+    // Next page = rows already loaded / server page size (+1). Overlap is de-duplicated in context.
+    const requestPage = isRefresh ? 1 : Math.floor(loadedBillsCount / billsPageSize) + 1;
+    const requestId = billsRequestId.current;
+    const countBefore = loadedBillsCount;
 
     isFetchingBills.current = true;
 
-    const requestPage = isRefresh ? 1 : page;
-
     const filters = {
-      startDate: fromDate ? dayjs(fromDate).format("DD/MM/YYYY") : null,
-      endDate: toDate ? dayjs(toDate).format("DD/MM/YYYY") : null,
-      paymentStatus: billStatus,
-      type,
-      modes: mode,
-      createdBy,
+      ...(lastBillFilters?.current || {}),
       page: requestPage,
-      size: 30,
+      size: billsPageSize,
     };
 
     try {
       setRefreshing(true)
       const res = await GetAllBillDetails(activeHostelId, filters);
-
-      if (res?.success) {
-        const pagination = res?.data?.paginationSummary;
-        const currentPage = pagination?.currentPage ?? requestPage;
-        const totalPages = pagination?.totalPages;
-        const newBillsList = res?.data?.listInvoices ?? [];
-
-        setBillsPage(currentPage);
-
-        setHasMoreBills(
-          totalPages != null
-            ? currentPage < totalPages
-            : newBillsList.length === 30
-        );
+      if (requestId === billsRequestId.current) {
+        const newRows = res?.data?.listInvoices ?? [];
+        if (res?.success && newRows.length === 0) {
+          emptyPageAtCount.current = countBefore;
+        }
+        setBillsPage(requestPage);
       }
     } catch (error) {
       console.log("Bill pagination error:", error);
@@ -3309,7 +3427,7 @@ export default function BillsDesign({ route }) {
   return (
 
     <>
-      {(loading || recordLoading) && <Loader />}
+      {(loading || recordLoading || receiptFilterLoading) && <Loader />}
       <SuccessModal
         visible={showSuccessModal}
         onClose={() => setShowSuccessModal(false)}
@@ -3406,9 +3524,7 @@ export default function BillsDesign({ route }) {
                     }
                     else {
                       if (filtered.trim() === "") {
-                        GetAllBillDetails(activeHostelId);
-                        setBillsPage(1)
-                        setHasMoreBills(true)
+                        loadFirstBillsPage();
                         // GetAllBillDetails(activeHostelId)
                       } else {
                         handleSearch(filtered)
@@ -3469,7 +3585,7 @@ export default function BillsDesign({ route }) {
                   <ScrollView horizontal persistentScrollbar={false} showsHorizontalScrollIndicator={false}
                     style={{ flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 12 }}>
                     <>
-                      {BillDetails?.listInvoices?.length > 0 && (
+                      {onlyBillList?.length > 0 && (
                         <View style={styles.filterRow}>
 
                           <TouchableOpacity
@@ -3669,7 +3785,7 @@ export default function BillsDesign({ route }) {
                        </ScrollView>
                   )} */}
 
-                  {!loading && BillDetails?.listInvoices?.length > 0 && (
+                  {!loading && onlyBillList?.length > 0 && (
                     <FlatList
                       data={onlyBillList}
                       showsVerticalScrollIndicator={false}
@@ -3681,10 +3797,10 @@ export default function BillsDesign({ route }) {
                       onEndReached={() => {
                         if (
                           !isFetchingBills.current &&
-                          hasMoreBills &&
+                          canLoadMoreBills &&
                           !refreshing
                         ) {
-                          onEndReachedBillList(billsPage + 1);
+                          onEndReachedBillList();
                         }
                       }}
 
@@ -3756,11 +3872,7 @@ export default function BillsDesign({ route }) {
 
                               {(appliedFilters?.createdBy.length > 0 || appliedFilters?.modes.length > 0 || appliedFilters?.paymentStatus?.length > 0 ||
                                 appliedFilters?.type.length > 0 || appliedFilters?.endDate != null || appliedFilters?.startDate != null) &&
-                                <TouchableOpacity onPress={() => {
-                                  setBillsPage(1)
-                                  setHasMoreBills(true)
-                                  handleResetFilters
-                                }}>
+                                <TouchableOpacity onPress={handleResetFilters}>
                                   <Text style={styles.resetTextSmall}>
                                     Reset
                                   </Text>
@@ -4258,9 +4370,7 @@ export default function BillsDesign({ route }) {
                   {(
                     !loading &&
                     (
-                      Array.isArray(BillDetails)
-                        ? BillDetails?.length === 0
-                        : BillDetails?.listInvoices?.length === 0
+                      (onlyBillList?.length ?? 0) === 0
                     ) &&
                     <View style={styles.centerContainer}>
                       <Image source={EmptyFloor} style={styles.image} />
@@ -4298,7 +4408,7 @@ export default function BillsDesign({ route }) {
                 </>
               )}
 
-              {!loading && BillDetails?.listInvoices?.length > 0 && (
+              {!loading && onlyBillList?.length > 0 && (
                 <>
                   <TouchableOpacity
                     style={[styles.FilterButton, !canReadInvoice && { opacity: 0.4 }]}
@@ -4344,6 +4454,60 @@ export default function BillsDesign({ route }) {
           {activeTab === "RecurringBills" && (
             <RecurringBills onSelectRecurringBill={handleRecurringBill} setShowTabBar={setShowTabBar} />
           )}
+          {activeTab === "Receipt" && canReadReceipt &&
+            (receiptTypeOptions.length > 0 || receiptPeriodOptions.length > 0) && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ flexGrow: 0 }}
+                contentContainerStyle={{ paddingLeft: 16, paddingRight: 12 }}
+              >
+                <View style={styles.filterRow}>
+                  {(() => {
+                    const selectedTypes = receiptAppliedFilters?.type || [];
+                    const isActive = selectedTypes.length > 0;
+                    return (
+                      <TouchableOpacity
+                        style={[styles.filterBox, isActive && styles.filterBoxActive]}
+                        onPress={() => {
+                          setTempReceiptType(selectedTypes);
+                          setReceiptTypeSheetOpen(true);
+                        }}
+                      >
+                        <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
+                          {!isActive
+                            ? "Invoice Type"
+                            : `${getReceiptOptionLabel(receiptTypeOptions, selectedTypes[0])}${selectedTypes.length > 1 ? ` +${selectedTypes.length - 1} more` : ""}`}
+                        </Text>
+                        <Image source={DownArrow} style={{ width: 16, height: 16, marginLeft: 6 }} />
+                      </TouchableOpacity>
+                    );
+                  })()}
+
+                  {(() => {
+                    const selectedPeriod = receiptAppliedFilters?.period || "";
+                    const isActive = !!selectedPeriod;
+                    return (
+                      <TouchableOpacity
+                        style={[styles.filterBox, isActive && styles.filterBoxActive]}
+                        onPress={() => {
+                          setTempReceiptPeriod(selectedPeriod ? [selectedPeriod] : []);
+                          setReceiptPeriodSheetOpen(true);
+                        }}
+                      >
+                        <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
+                          {isActive
+                            ? getReceiptOptionLabel(receiptPeriodOptions, selectedPeriod)
+                            : "Period"}
+                        </Text>
+                        <Image source={DownArrow} style={{ width: 16, height: 16, marginLeft: 6 }} />
+                      </TouchableOpacity>
+                    );
+                  })()}
+                </View>
+              </ScrollView>
+            )}
+
           {activeTab === "Receipt" && (
             <Receipt onSelectReceipt={handleOpenReceiptSheet}
               showReceiptFiltersheet={() => setShowReceiptFilter(true)}
@@ -4444,11 +4608,13 @@ export default function BillsDesign({ route }) {
 
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <TouchableOpacity
-                          onPress={() =>
+                          onPress={() =>{
+                            setShowBillDetails(false)
                             navigation.navigate("CustomerOverviewScreen", {
                               customerId: selectedBill?.customerId,
                               customer: selectedBill,
                             })
+                          }
                           }
                         >
                           <Text style={styles.userName}>{selectedBill?.fullName || "--"}</Text>
@@ -7429,7 +7595,7 @@ export default function BillsDesign({ route }) {
 
 
                     {/* BALANCE DUE */}
-                    <Text style={styles.label}>Balance Due <Text style={{ color: "red", fontSize: 16 }}>*</Text></Text>
+                    <Text style={[styles.label, refundAmountError && { marginTop: 7 }]}>Balance Due <Text style={{ color: "red", fontSize: 16 }}>*</Text></Text>
                     <View style={styles.inputBox}>
                       <Text style={{ fontSize: 16 }}>
                         ₹ {Math.max(0, balanceDue)}
@@ -7612,7 +7778,7 @@ export default function BillsDesign({ route }) {
 
                     <View style={{ position: "relative" }}>
 
-                      <Text style={styles.label}>
+                      <Text style={[styles.label, refundDateError && { marginTop: 7 }]}>
                         Refund From <Text style={{ color: "red" }}>*</Text>
                       </Text>
 
@@ -7781,12 +7947,6 @@ export default function BillsDesign({ route }) {
                       ) : null}
 
 
-                      {refundFromError && (
-                        <ErrorMessage
-                          message={refundFromError}
-                          type="error"
-                        />
-                      )}
 
                     </View>
 
@@ -8548,6 +8708,44 @@ export default function BillsDesign({ route }) {
 
             onClose={() => setModeSheetOpen(false)}
           // isSingleSelect={true}
+          />
+
+          {/* Receipt quick filters */}
+          <FilterBottomSheet
+            visible={receiptTypeSheetOpen}
+            title="Invoice Type"
+            options={receiptTypeOptions}
+            selectedValues={tempReceiptType}
+            setSelectedValues={setTempReceiptType}
+            onReset={async () => {
+              setTempReceiptType([]);
+              setReceiptTypeSheetOpen(false);
+              await applyReceiptQuickFilter({ type: [] });
+            }}
+            onApply={async () => {
+              setReceiptTypeSheetOpen(false);
+              await applyReceiptQuickFilter({ type: tempReceiptType });
+            }}
+            onClose={() => setReceiptTypeSheetOpen(false)}
+          />
+
+          <FilterBottomSheet
+            visible={receiptPeriodSheetOpen}
+            title="Month"
+            options={receiptPeriodOptions}
+            selectedValues={tempReceiptPeriod}
+            setSelectedValues={setTempReceiptPeriod}
+            isSingleSelect={true}
+            onReset={async () => {
+              setTempReceiptPeriod([]);
+              setReceiptPeriodSheetOpen(false);
+              await applyReceiptQuickFilter({ period: "" });
+            }}
+            onApply={async () => {
+              setReceiptPeriodSheetOpen(false);
+              await applyReceiptQuickFilter({ period: tempReceiptPeriod[0] || "" });
+            }}
+            onClose={() => setReceiptPeriodSheetOpen(false)}
           />
 
           {/* <FilterBottomSheet

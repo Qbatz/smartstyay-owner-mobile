@@ -21,7 +21,12 @@ export default function BillsProvider({ children }) {
   const [retainerInvoiceDetail, setRetainerInvoiceDetail] = useState(null)
   const [availablerecurringInvoices, setAvailableRecurringInvoices] = useState([]);
   const [onlyReceiptList, setOnlyReceiptList] = useState([])
+  // Bumped on every page-1 receipt request (filter / reset / search) so a
+  // slower "load more" response from the previous list can't append to the new one.
+  const receiptRequestIdRef = useRef(0);
   const [onlyBillList, setOnlyBillsList] = useState([])
+  // Filters of the last page-1 invoice request — "load more" on the Bills page reuses them
+  const lastBillFilters = useRef({});
   const [bookingLoadingMore, setBookingLoadingMore] = useState(false);
   // Last filters used for page 1, reused when loading further pages.
   const bookingFiltersRef = useRef({});
@@ -99,12 +104,19 @@ export default function BillsProvider({ children }) {
       console.log("checkBillsList", res)
 
       if (res.status === 200) {
-        const currentPage = res?.data?.paginationSummary?.currentPage ?? filters?.page;
-        const newInvoiceList = res?.data?.listInvoices
-        setBillDetails(res.data || []);
-        if (currentPage === 1) {
+        // Use the page WE asked for: page 1 (or no page) replaces the list,
+        // later pages only append — a "load more" response must never wipe the list.
+        const requestedPage = Number(filters?.page) || 1;
+        const newInvoiceList = res?.data?.listInvoices ?? [];
+        if (requestedPage === 1) {
+          const { page, size, ...rest } = filters || {};
+          lastBillFilters.current = rest;
+          setBillDetails(res.data || []);
           setOnlyBillsList(newInvoiceList)
         } else {
+          if (res?.data && typeof res.data === "object") {
+            setBillDetails(prev => ({ ...(Array.isArray(prev) ? {} : prev), ...res.data }));
+          }
           setOnlyBillsList((prev) => {
             const seen = new Set(prev.map((c) => c.invoiceId));
             const deduped = newInvoiceList.filter((c) => !seen.has(c.invoiceId));
@@ -485,6 +497,9 @@ export default function BillsProvider({ children }) {
       return { success: false, message: "Invalid hostelId" };
     }
 
+    const requestId =
+      page === 1 ? ++receiptRequestIdRef.current : receiptRequestIdRef.current;
+
     try {
       // setLoading(true);
       setErrorMsg("");
@@ -529,6 +544,11 @@ export default function BillsProvider({ children }) {
             .join("&"),
       });
       console.log("checkreceiptpag",res)
+
+      // A newer page-1 request started while this one was in flight
+      if (requestId !== receiptRequestIdRef.current) {
+        return { success: false, stale: true };
+      }
 
       if (res?.status === 200) {
 
@@ -2265,7 +2285,7 @@ export default function BillsProvider({ children }) {
         CreateManualInvoice, GetRecurringInvoicesForReview,
         UpdateRecurringBillItem, DeleteRecurringBillItem,
         GenerateAllRecurringInvoices, AddRecurringBillItem, onlyReceiptList, setOnlyReceiptList,
-        onlyBillList,deleteInvoice
+        onlyBillList,deleteInvoice,lastBillFilters
       }}
     >
       {children}
