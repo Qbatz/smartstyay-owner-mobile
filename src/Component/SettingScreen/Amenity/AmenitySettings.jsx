@@ -35,6 +35,7 @@ import RoomIcon from "../../../Assets/Images/Room_Icon.png"
 import BedIcon from "../../../Assets/Images/Bed_Icon.png"
 import { useCustomer } from "../../../Context/CustomerContext";
 import DownArrow from "../../../Assets/Images/direction-down.png";
+import SearchIcon from "../../../Assets/Images/SearchIcon.png";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const sampleUsersInit = [
@@ -115,6 +116,9 @@ export default function AmenitySettings({ navigation }) {
   const [selectAmenityError, setSelectAmenityError] = useState("")
   const [showUnassigned, setShowUnassigned] = useState(true);
   const [showAssigned, setShowAssigned] = useState(true);
+  // Front-end only name search for the Assign sheet lists (no API call)
+  const [unassignedSearch, setUnassignedSearch] = useState("");
+  const [assignedSearch, setAssignedSearch] = useState("");
   const [showAssign, setShowAssign] = useState(false);
 
 
@@ -506,6 +510,8 @@ export default function AmenitySettings({ navigation }) {
 
   const openAssign = async (amenityId) => {
     setCurrentAmenityId(amenityId);
+    setUnassignedSearch("");
+    setAssignedSearch("");
 
     const res = await ParticularAmenityDetails({
       hostelId: activeHostelId,
@@ -549,6 +555,8 @@ export default function AmenitySettings({ navigation }) {
       setShowAssign(false);
       setSampleUsers((prev) => prev.map((u) => ({ ...u, selected: false })));
       setCurrentAmenityId(null);
+      setUnassignedSearch("");
+      setAssignedSearch("");
     });
   };
 
@@ -833,6 +841,37 @@ export default function AmenitySettings({ navigation }) {
   const assigned = sampleUsers.filter((u) => u.assigned);
   const anyUnassignedSelected = unassigned.some((u) => u.selected);
   const anyAssignedSelected = assigned.some((u) => u.selected);
+
+  // Search only changes what is shown. Selection lives on sampleUsers (by id),
+  // so ticked tenants stay ticked across searches and assign/unassign sends
+  // exactly the selected ones, same as before.
+  const matchesName = (user, query) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return String(user?.name ?? "").toLowerCase().includes(q);
+  };
+  const visibleUnassigned = unassigned.filter((u) => matchesName(u, unassignedSearch));
+  const visibleAssigned = assigned.filter((u) => matchesName(u, assignedSearch));
+
+  const renderAssignSearch = (value, onChange, placeholder) => (
+    <View style={styles.assignSearchBox}>
+      <Image source={SearchIcon} style={styles.assignSearchIcon} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor="#9CA3AF"
+        style={styles.assignSearchInput}
+        autoCorrect={false}
+        returnKeyType="search"
+      />
+      {!!value && (
+        <TouchableOpacity onPress={() => onChange("")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Text style={styles.assignSearchClear}>✕</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
 
   console.log("assigned", assigned)
   console.log("unassigned", unassigned)
@@ -1233,11 +1272,14 @@ export default function AmenitySettings({ navigation }) {
 
             <FlatList
               data={[{ type: "header" }]} showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
               keyExtractor={(_, i) => String(i)}
               style={{ marginBottom: 100 }}
               renderItem={() => (
                 <>
                   <Text style={styles.assignTitle}>Assign Amenities</Text>
+
+                  {renderAssignSearch(unassignedSearch, setUnassignedSearch, "Search unassigned by name")}
 
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionLabel}>Un Assigned</Text>
@@ -1261,13 +1303,14 @@ export default function AmenitySettings({ navigation }) {
 
                   {showUnassigned && (
                     <FlatList
-                      data={unassigned}
+                      data={visibleUnassigned}
                       keyExtractor={(u) => u.id}
                       renderItem={({ item }) => <UserRow user={item} />}
                       scrollEnabled={false}
+                      keyboardShouldPersistTaps="handled"
                       ListEmptyComponent={
                         <Text style={{ padding: 16, color: "#666", fontFamily: "Gilroy-Semibold" }}>
-                          No unassigned users
+                          {unassignedSearch.trim() ? "No matching unassigned users" : "No unassigned users"}
                         </Text>
                       }
                     />
@@ -1308,6 +1351,8 @@ export default function AmenitySettings({ navigation }) {
 
                   </View> */}
 
+                  {renderAssignSearch(assignedSearch, setAssignedSearch, "Search assigned by name")}
+
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionLabel}>Assigned</Text>
 
@@ -1326,13 +1371,14 @@ export default function AmenitySettings({ navigation }) {
 
                   {showAssigned && (
                     <FlatList
-                      data={assigned}
+                      data={visibleAssigned}
                       keyExtractor={(u) => u.id}
                       renderItem={({ item }) => <UserAssignedRow user={item} />}
                       scrollEnabled={false}
+                      keyboardShouldPersistTaps="handled"
                       ListEmptyComponent={
                         <Text style={{ padding: 16, color: "#666", fontFamily: "Gilroy-Semibold" }}>
-                          No assigned users
+                          {assignedSearch.trim() ? "No matching assigned users" : "No assigned users"}
                         </Text>
                       }
                     />
@@ -1405,6 +1451,26 @@ export default function AmenitySettings({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  assignSearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+    marginTop: 12,
+    backgroundColor: "#FFFFFF",
+  },
+  assignSearchIcon: { width: 18, height: 18, marginRight: 8, tintColor: "#9CA3AF" },
+  assignSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: "#111827",
+    fontFamily: "Gilroy-Medium",
+    paddingVertical: 0,
+  },
+  assignSearchClear: { fontSize: 14, color: "#6B7280", paddingLeft: 8 },
   container: { flex: 1, padding: 20, paddingTop: 60, backgroundColor: "#fff" },
 
   headerRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
