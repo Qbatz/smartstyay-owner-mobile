@@ -7595,7 +7595,7 @@ export default function BillsDesign({ route }) {
 
 
                     {/* BALANCE DUE */}
-                    <Text style={styles.label}>Balance Due <Text style={{ color: "red", fontSize: 16 }}>*</Text></Text>
+                    <Text style={[styles.label, refundAmountError && { marginTop: 7 }]}>Balance Due <Text style={{ color: "red", fontSize: 16 }}>*</Text></Text>
                     <View style={styles.inputBox}>
                       <Text style={{ fontSize: 16 }}>
                         ₹ {Math.max(0, balanceDue)}
@@ -7778,7 +7778,7 @@ export default function BillsDesign({ route }) {
 
                     <View style={{ position: "relative" }}>
 
-                      <Text style={styles.label}>
+                      <Text style={[styles.label, refundDateError && { marginTop: 7 }]}>
                         Refund From <Text style={{ color: "red" }}>*</Text>
                       </Text>
 
@@ -7947,12 +7947,6 @@ export default function BillsDesign({ route }) {
                       ) : null}
 
 
-                      {refundFromError && (
-                        <ErrorMessage
-                          message={refundFromError}
-                          type="error"
-                        />
-                      )}
 
                     </View>
 
