@@ -1321,7 +1321,7 @@ const CreateInvoice = ({ }) => {
                         {errors.name ? <ErrorMessage message={errors.name} type="error" /> : null}
 
 
-                        <Text style={{ fontSize: 12, fontFamily: 'Gilroy-Medium', marginTop: 12, lineHeight: 16 }}
+                        <Text style={{ fontSize: 12, fontFamily: 'Gilroy-Medium', marginTop: errors.name ? 18 : 12, lineHeight: 16 }}
                         >Search existing tenants in the property flow ecosystem to auto-fill details</Text>
 
                         {selectedTenant?.customerId && (
@@ -1521,12 +1521,12 @@ const CreateInvoice = ({ }) => {
                         />
                     </TouchableOpacity> */}
 
-                        <View style={{ marginTop: 15 }}>
+                        <View style={{ marginTop: errors.paidDate ? 18 : 15 }}>
                             <Text style={styles.descriptionTitle}>Description</Text>
                         </View>
 
                         {items.map((item, index) => (
-                            <View style={styles.itemBox} key={index}>
+                            <View style={[styles.itemBox, index > 0 && errors[`amount_${index - 1}`] && { marginTop: 0 }]} key={index}>
                                 <View style={styles.itemHealine}>
                                     <Text style={styles.itemTitle}>
                                         Item - {String(index + 1).padStart(2, "0")}
@@ -1616,7 +1616,7 @@ const CreateInvoice = ({ }) => {
                                     }
                                 /> */}
 
-                                <Text style={styles.itemdetailTxt}>
+                                <Text style={[styles.itemdetailTxt, errors[`itemDetail_${index}`] && { marginTop: 18 }]}>
                                     Amount{" "}
                                     <Text style={{ color: "red", fontSize: 19 }}>*</Text>
                                 </Text>
@@ -1662,7 +1662,7 @@ const CreateInvoice = ({ }) => {
                         ))}
 
                         <TouchableOpacity
-                            style={styles.addRowField}
+                            style={[styles.addRowField, items.length > 0 && errors[`amount_${items.length - 1}`] && { marginTop: 0 }]}
                             onPress={() => {
                                 setOpenDetailIndex(null);
                                 setOpenRetainerType(false);
