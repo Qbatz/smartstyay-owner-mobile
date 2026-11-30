@@ -1428,12 +1428,9 @@ export default function AssignTenant({ navigation, route }) {
                     setJoiningDate(null);
                     setJoiningDateError("");
                   }}
-                  error={!!bookingDateError}
+                  error={bookingDateError}
                 />
 
-                {bookingDateError ? (
-                  <ErrorMessage message={bookingDateError} type="error" />
-                ) : null}
 
 
 
@@ -1481,12 +1478,9 @@ export default function AssignTenant({ navigation, route }) {
                     setJoiningDate(date);
                     setJoiningDateError("");
                   }}
-                  error={!!joiningDateError}
+                  error={joiningDateError}
                 />
 
-                {joiningDateError ? (
-                  <ErrorMessage message={joiningDateError} type="error" />
-                ) : null}
                 <Text style={styles.label}>
                   Mode Of Transaction{" "}
                   <Text style={{ color: "red" }}>*</Text>
