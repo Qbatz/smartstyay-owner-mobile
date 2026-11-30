@@ -429,7 +429,7 @@ const NewRetainerInvoiceSheet = ({ }) => {
             }
 
         });
-        if (!String(selectedGuardian || "").trim() && !receivedFrom) {
+        if (!String(selectedGuardian?.guardianName || receivedFrom || "").trim()) {
             newErrors.guardianName = "Please Enter Guardian Name";
         }
 
@@ -744,7 +744,7 @@ const NewRetainerInvoiceSheet = ({ }) => {
                             required
                             placeholder="Enter/Select the Respective Person"
                             options={guardianOptions}
-                            value={selectedGuardian?.guardianName || receivedFrom || null}
+                            value={selectedGuardian?.guardianId ?? (selectedGuardian?.guardianName || receivedFrom || null)}
                             searchable
                             allowCustomValue
                             searchPlaceholder="Search Guardian..."
@@ -753,8 +753,7 @@ const NewRetainerInvoiceSheet = ({ }) => {
                             error={!!errors.guardianName}
                             onChange={(val) => {
                                 const guardian = (selectedTenant?.guardiansList || []).find(
-                                    // (g) => String(g.guardianId ?? g.guardianName) === String(val)
-                                    (g) => String(g.guardianName) === String(val)
+                                    (g) => String(g.guardianId ?? g.guardianName) === String(val)
                                 );
 
                                 if (guardian) {
