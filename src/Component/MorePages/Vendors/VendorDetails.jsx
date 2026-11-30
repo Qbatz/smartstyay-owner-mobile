@@ -62,31 +62,31 @@ export default function VendorDetails({ route, navigation }) {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [modalMessage, setModalMessage] = useState("");
   const [modalType, setModalType] = useState("success");
-   const detailsY = useRef(new Animated.Value(0)).current;
+  const detailsY = useRef(new Animated.Value(0)).current;
 
-  const [showExpenseFilter,setShowExpenseFilter]=useState(false)
+  const [showExpenseFilter, setShowExpenseFilter] = useState(false)
   const [dropdownResetKey, setDropdownResetKey] = useState(0);
 
   // Values being edited inside the filter sheet (applied only on "Apply")
-  const [selectedCategory,setSelectedCategory]=useState(null)   // filterOptions.category item
-  const [selectedPayment,setSelectedPayment]=useState(null)     // filterOptions.status item
-  const [startDate,setStartDate]=useState(null)                 // "YYYY-MM-DD" from DateRangePicker
-  const [endDate,setEndDate]=useState(null)
-  const [minAmount,setMinAmount]=useState("")
-  const [maxAmount,setMaxAmount]=useState("")
+  const [selectedCategory, setSelectedCategory] = useState(null)   // filterOptions.category item
+  const [selectedPayment, setSelectedPayment] = useState(null)     // filterOptions.status item
+  const [startDate, setStartDate] = useState(null)                 // "YYYY-MM-DD" from DateRangePicker
+  const [endDate, setEndDate] = useState(null)
+  const [minAmount, setMinAmount] = useState("")
+  const [maxAmount, setMaxAmount] = useState("")
   const [filterError, setFilterError] = useState("")
 
   // Filters currently applied to the expense list (null = none)
   const [appliedExpenseFilters, setAppliedExpenseFilters] = useState(null)
 
-   const {
-      getVendorExpenses,
-      vendorExpenses,
-      vendorExpensesLoading,
-      vendorExpenseFilterOptions,
-      getVendorExpensePayments,
-      vendorExpensePayments,
-    } = useContext(VendorContext);
+  const {
+    getVendorExpenses,
+    vendorExpenses,
+    vendorExpensesLoading,
+    vendorExpenseFilterOptions,
+    getVendorExpensePayments,
+    vendorExpensePayments,
+  } = useContext(VendorContext);
 
   console.log("vendorDetails", vendorDetails);
 
@@ -101,9 +101,9 @@ export default function VendorDetails({ route, navigation }) {
   }, [navigation, vendor?.id]);
 
   useEffect(() => {
-      // getVendorExpenses(vendor?.id);
-      getVendorExpensePayments(vendor?.id);
-    }, [])
+    // getVendorExpenses(vendor?.id);
+    getVendorExpensePayments(vendor?.id);
+  }, [])
 
   const handleEdit = async (vendor) => {
     console.log("vendor", vendor);
@@ -116,7 +116,7 @@ export default function VendorDetails({ route, navigation }) {
     });
   }
 
-   const detailsfilter = useMemo(() =>
+  const detailsfilter = useMemo(() =>
     PanResponder.create({
 
       onStartShouldSetPanResponder: () => true,
@@ -318,28 +318,28 @@ export default function VendorDetails({ route, navigation }) {
       case "Expenses":
         return (
           <>
-  <VendorExpenses
-            vendor={vendorDetails}
-            vendorId={vendor?.id}
-            filters={appliedApiFilters}
-            onExpensePress={(expense) => {
-              setSelectedExpense(expense);
-              setShowExpenseSheet(true);
-            }}
-          />
+            <VendorExpenses
+              vendor={vendorDetails}
+              vendorId={vendor?.id}
+              filters={appliedApiFilters}
+              onExpensePress={(expense) => {
+                setSelectedExpense(expense);
+                setShowExpenseSheet(true);
+              }}
+            />
 
-           <TouchableOpacity
-                      style={[styles.filterButton, appliedExpenseFilters && styles.filterButtonActive]}
-                      onPress={openExpenseFilter}
-                      >
-                      <Image source={FilterIcon} style={{ width: 30, height: 30 }} />
-                      {appliedExpenseFilters ? <View style={styles.filterActiveDot} /> : null}
-                    </TouchableOpacity>
-          
+            <TouchableOpacity
+              style={[styles.filterButton, appliedExpenseFilters && styles.filterButtonActive]}
+              onPress={openExpenseFilter}
+            >
+              <Image source={FilterIcon} style={{ width: 30, height: 30 }} />
+              {appliedExpenseFilters ? <View style={styles.filterActiveDot} /> : null}
+            </TouchableOpacity>
+
           </>
-        
 
-          
+
+
         );
 
       case "Comments":
@@ -352,7 +352,7 @@ export default function VendorDetails({ route, navigation }) {
 
   console.log("DELETE DATA", deleteVendordata);
 
-  console.log("allPaymentStatus",selectedPayment)
+  console.log("allPaymentStatus", selectedPayment)
 
 
 
@@ -373,16 +373,16 @@ export default function VendorDetails({ route, navigation }) {
             <Image source={ArrowLeft} style={styles.backIcon} />
           </TouchableOpacity>
 
-         <Text
-  style={styles.headerTitle}
-  numberOfLines={2}
-  ellipsizeMode="tail"
->
-  {vendorDetails?.businessName ||
-    vendorDetails?.fullName ||
-    vendorDetails?.firstName ||
-    "Vendor"}
-</Text>
+          <Text
+            style={styles.headerTitle}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {vendorDetails?.businessName ||
+              vendorDetails?.fullName ||
+              vendorDetails?.firstName ||
+              "Vendor"}
+          </Text>
 
 
           <TouchableOpacity
@@ -602,7 +602,7 @@ export default function VendorDetails({ route, navigation }) {
       />
 
 
-       <Modal
+      <Modal
         visible={showExpenseFilter}
         transparent
         animationType="fade"
@@ -613,115 +613,115 @@ export default function VendorDetails({ route, navigation }) {
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-        <View style={styles.sheetOverlay}>
-          <TouchableWithoutFeedback onPress={() => setShowExpenseFilter(false)}>
-            <View style={{ flex: 1 }} />
-          </TouchableWithoutFeedback>
+          <View style={styles.sheetOverlay}>
+            <TouchableWithoutFeedback onPress={() => setShowExpenseFilter(false)}>
+              <View style={{ flex: 1 }} />
+            </TouchableWithoutFeedback>
 
-          <Animated.View
-            style={[styles.transactionSheet, { transform: [{ translateY: detailsY }] }]}
-          >
-            {/* Drag only from the handle/header so the form can scroll and inputs get touches */}
-            <View {...detailsfilter.panHandlers}>
-              <View style={styles.sheetHandle} />
+            <Animated.View
+              style={[styles.transactionSheet, { transform: [{ translateY: detailsY }] }]}
+            >
+              {/* Drag only from the handle/header so the form can scroll and inputs get touches */}
+              <View {...detailsfilter.panHandlers}>
+                <View style={styles.sheetHandle} />
 
-              <View style={styles.filterHeaderRow}>
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <Image source={FilterIcon} style={{ width: 30, height: 30 }} />
-                  <Text style={styles.filterTitle}>  Filter by</Text>
+                <View style={styles.filterHeaderRow}>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Image source={FilterIcon} style={{ width: 30, height: 30 }} />
+                    <Text style={styles.filterTitle}>  Filter by</Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <ScrollView
-              style={{ maxHeight: 460 }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled
-            >
-              <Text style={styles.label}>Category</Text>
-              <FilterDropdown
-                key={`category-${dropdownResetKey}`}
-                options={categoryOptions}
-                value={selectedCategory}
-                multiSelect={false}
-                onSelect={(value) => {
-                  setSelectedCategory(value);
-                  setFilterError("");
-                }}
-                placeholder="Select Category"
-              />
+              <ScrollView
+                style={{ maxHeight: 460 }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
+                <Text style={styles.label}>Category</Text>
+                <FilterDropdown
+                  key={`category-${dropdownResetKey}`}
+                  options={categoryOptions}
+                  value={selectedCategory}
+                  multiSelect={false}
+                  onSelect={(value) => {
+                    setSelectedCategory(value);
+                    setFilterError("");
+                  }}
+                  placeholder="Select Category"
+                />
 
-              <Text style={styles.label}>Payment Status</Text>
-              <FilterDropdown
-                key={`status-${dropdownResetKey}`}
-                options={paymentStatusOption}
-                value={selectedPayment}
-                multiSelect={false}
-                onSelect={(value) => {
-                  setSelectedPayment(value);
-                  setFilterError("");
-                }}
-                placeholder="Select Payment Status"
-              />
+                <Text style={styles.label}>Payment Status</Text>
+                <FilterDropdown
+                  key={`status-${dropdownResetKey}`}
+                  options={paymentStatusOption}
+                  value={selectedPayment}
+                  multiSelect={false}
+                  onSelect={(value) => {
+                    setSelectedPayment(value);
+                    setFilterError("");
+                  }}
+                  placeholder="Select Payment Status"
+                />
 
-              <Text style={styles.label}>Date Range</Text>
-              <DateRangePicker
-                startLabel="Start"
-                endLabel="End"
-                startDate={startDate}
-                endDate={endDate}
-                onStartDateChange={(date) => {
-                  setStartDate(date);
-                  setFilterError("");
-                }}
-                onEndDateChange={(date) => {
-                  setEndDate(date);
-                  setFilterError("");
-                }}
-              />
-
-              <Text style={styles.label}>Amount</Text>
-              <View style={styles.amountRow}>
-                <TextInput
-                  style={styles.amountInput}
-                  placeholder="Min Amount"
-                  placeholderTextColor="#9CA3AF"
-                  keyboardType="numeric"
-                  value={String(minAmount ?? "")}
-                  onChangeText={(t) => {
-                    setMinAmount(t.replace(/[^0-9.]/g, ""));
+                <Text style={styles.label}>Date Range</Text>
+                <DateRangePicker
+                  startLabel="Start"
+                  endLabel="End"
+                  startDate={startDate}
+                  endDate={endDate}
+                  onStartDateChange={(date) => {
+                    setStartDate(date);
+                    setFilterError("");
+                  }}
+                  onEndDateChange={(date) => {
+                    setEndDate(date);
                     setFilterError("");
                   }}
                 />
-                <Text style={styles.amountSeparator}>-</Text>
-                <TextInput
-                  style={styles.amountInput}
-                  placeholder="Max Amount"
-                  placeholderTextColor="#9CA3AF"
-                  keyboardType="numeric"
-                  value={String(maxAmount ?? "")}
-                  onChangeText={(t) => {
-                    setMaxAmount(t.replace(/[^0-9.]/g, ""));
-                    setFilterError("");
-                  }}
-                />
+
+                <Text style={styles.label}>Amount</Text>
+                <View style={styles.amountRow}>
+                  <TextInput
+                    style={styles.amountInput}
+                    placeholder="Min Amount"
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="numeric"
+                    value={String(minAmount ?? "")}
+                    onChangeText={(t) => {
+                      setMinAmount(t.replace(/[^0-9.]/g, ""));
+                      setFilterError("");
+                    }}
+                  />
+                  <Text style={styles.amountSeparator}>-</Text>
+                  <TextInput
+                    style={styles.amountInput}
+                    placeholder="Max Amount"
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="numeric"
+                    value={String(maxAmount ?? "")}
+                    onChangeText={(t) => {
+                      setMaxAmount(t.replace(/[^0-9.]/g, ""));
+                      setFilterError("");
+                    }}
+                  />
+                </View>
+
+                {filterError ? <ErrorMessage message={filterError} type="error" /> : null}
+              </ScrollView>
+
+              <View style={styles.bottomButtons}>
+                <TouchableOpacity style={styles.resetBtn} onPress={handleResetExpenseFilter}>
+                  <Text style={styles.resetBtnText}>Reset All</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.applyButton} onPress={handleApplyFilter}>
+                  <Text style={styles.applyText}>Apply</Text>
+                </TouchableOpacity>
               </View>
-
-              {filterError ? <ErrorMessage message={filterError} type="error" /> : null}
-            </ScrollView>
-
-            <View style={styles.bottomButtons}>
-              <TouchableOpacity style={styles.resetBtn} onPress={handleResetExpenseFilter}>
-                <Text style={styles.resetBtnText}>Reset All</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.applyButton} onPress={handleApplyFilter}>
-                <Text style={styles.applyText}>Apply</Text>
-              </TouchableOpacity>
-            </View>
-          </Animated.View>
-        </View>
+            </Animated.View>
+          </View>
         </KeyboardAvoidingView>
       </Modal>
     </>
@@ -735,22 +735,22 @@ const styles = StyleSheet.create({
     paddingTop: 50,
   },
 
- header: {
-  minHeight: 60,
-  paddingHorizontal: 16,
-  flexDirection: "row",
-  alignItems: "center",
-  backgroundColor: "#F8F9FF",
-},
-headerTitle: {
-  flex: 1,
-  marginHorizontal: 12,
-  fontSize: 18,
-  fontFamily: "Gilroy-Semibold",
-  color: "#111827",
+  header: {
+    minHeight: 60,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8F9FF",
+  },
+  headerTitle: {
+    flex: 1,
+    marginHorizontal: 12,
+    fontSize: 18,
+    fontFamily: "Gilroy-Semibold",
+    color: "#111827",
 
-  textAlign: "center",  
-},
+    textAlign: "center",
+  },
 
   backIcon: {
     width: 22,
@@ -1003,7 +1003,7 @@ headerTitle: {
     borderRadius: 30,
     marginBottom: 15,
   },
-   filterHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
+  filterHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   option: { paddingVertical: 12, paddingHorizontal: 14 },
   optionText: { fontSize: 15, color: "#000" },
 
@@ -1073,7 +1073,7 @@ headerTitle: {
     fontFamily: "Gilroy-Semibold",
   },
   resetBtnText: { color: "#1E45E1", fontFamily: "Gilroy-Bold" },
-   applyText: {
+  applyText: {
     fontSize: 15,
     color: "#fff",
     fontFamily: "Gilroy-Semibold",

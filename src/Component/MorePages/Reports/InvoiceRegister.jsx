@@ -31,6 +31,7 @@ import ReceiptsIcon from "../../../Assets/Images/Receipts.png";
 import ReportsAllFilterBottomSheet from "./ReportsAllFilterBottomSheet"
 import dayjs from "dayjs";
 import FilterIcon from "../../../Assets/Images/filter.png";
+import ConsolidatedViewInvoice from "../../MorePages/Reports/ConsolidatedViewInvoice"
 
 
 
@@ -141,6 +142,8 @@ const InvoiceRegister = ({ navigation }) => {
   const [endDateValue, setEndDateValue] = useState(null)
   const [minPaidValue, setMinPaidValue] = useState("")
   const [maxPaidValue, setMaxPaidValue] = useState("")
+  const[activeTab,setActiveTab]=useState("List View")
+  const tabs= [{id:"1",name:"List View"},{id:"2",name:"Consolidated"}]
 
   const slideAnim = useState(new Animated.Value(500))[0];
 
@@ -692,116 +695,7 @@ const InvoiceRegister = ({ navigation }) => {
   console.log(selectedCreatedBy)
 
 
-  //  || selectedInvoiceMode.length>0 || startDateValue || endDateValue ||
-  // minPaidValue || maxPaidValue
-
-  // const AnimatedNumber = ({ value, duration = 800 }) => {
-  //   const animatedValue = useRef(new Animated.Value(0)).current;
-  //   const [displayValue, setDisplayValue] = useState(0);
-
-  //   useEffect(() => {
-  //     animatedValue.setValue(0);
-
-  //     Animated.timing(animatedValue, {
-  //       toValue: Number(value) || 0,
-  //       duration,
-  //       useNativeDriver: false,
-  //     }).start();
-
-  //     const listener = animatedValue.addListener(({ value }) => {
-  //       setDisplayValue(Math.floor(value));
-  //     });
-
-  //     return () => {
-  //       animatedValue.removeListener(listener);
-  //     };
-  //   }, [value]);
-
-  //   return <Text>{displayValue}</Text>;
-  // };
-
-  // const SummaryCard = ({
-  //   icon,
-  //   title,
-  //   value,
-  //   prefix,
-  //   suffix,
-  //   showRupee = true,
-  //   valueColor = "#111827",
-  //   linearcolor
-  // }) => (
-  //   <LinearGradient
-  //     colors={["#FFFFFF", linearcolor]}
-  //     start={{ x: 0, y: 0 }}
-  //     end={{ x: 1, y: 1 }}
-  //     style={styles.summaryCard}
-  //   >
-  //     <View style={styles.cardTopRow}>
-  //       <View style={styles.cardContent}>
-  //         <Text style={styles.cardTitle}>
-  //           {title}
-  //         </Text>
-
-  //         <Text style={[styles.cardValue, { color: valueColor }]}>
-  //           {showRupee && "₹ "}
-  //           {prefix && <Text>{prefix}</Text>}
-
-  //           <AnimatedNumber value={value} />
-
-  //           {suffix && <Text>{suffix}</Text>}
-  //         </Text>
-  //       </View>
-
-  //       <View style={styles.iconBox}>
-  //         <Image
-  //           source={icon}
-  //           style={styles.cardIcon}
-  //         />
-  //       </View>
-  //     </View>
-  //   </LinearGradient>
-  // );
-
-
-  // const SummaryCard = ({
-  //   icon,
-  //   title,
-  //   value,
-  //   prefix,
-  //   suffix,
-  //   valueColor = "#111827",
-  //   linearcolor
-  // }) => (
-  //   <LinearGradient
-  //     colors={["#FFFFFF", linearcolor]}
-  //     start={{ x: 0, y: 0 }}
-  //     end={{ x: 1, y: 1 }}
-  //     style={styles.summaryCard}
-  //   >
-  //     <View style={styles.cardTopRow}>
-  //       <View style={styles.cardContent}>
-  //         <Text style={styles.cardTitle}>
-  //           {title}
-  //         </Text>
-
-  //         <Text style={[styles.cardValue, { color: valueColor }]}>
-  //           ₹ {prefix && <Text>{prefix}</Text>}
-
-  //           <AnimatedNumber value={value} />
-
-  //           {suffix && <Text>{suffix}</Text>}
-  //         </Text>
-  //       </View>
-
-  //       <View style={styles.iconBox}>
-  //         <Image
-  //           source={icon}
-  //           style={styles.cardIcon}
-  //         />
-  //       </View>
-  //     </View>
-  //   </LinearGradient>
-  // );
+  
 
 
   return (
@@ -866,6 +760,33 @@ const InvoiceRegister = ({ navigation }) => {
   </View>
 </LinearGradient> */}
 
+          <View style={styles.tabRow}>
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.name;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={styles.tabItem}
+                  activeOpacity={0.7}
+                  onPress={() => setActiveTab(tab.name)}
+                >
+                  <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
+                    {tab.name}
+                  </Text>
+                  {isActive && <View style={styles.tabIndicator} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {activeTab === "Consolidated" && (
+            // TODO: Consolidated view
+            // <View style={{ flex: 1 }} />
+            <ConsolidatedViewInvoice/>
+          )}
+
+          {activeTab === "List View" && (
+          <>
           <View style={{ height: 110 }}>
             <ScrollView
               horizontal
@@ -1056,11 +977,14 @@ const InvoiceRegister = ({ navigation }) => {
             {/* EXPORT */}
 
           </ScrollView>
+          </>
+          )}
           {/* <TouchableOpacity style={styles.exportBtn}>
         <Text style={styles.exportText}>Export PDF</Text>
       </TouchableOpacity> */}
         </View>
 
+        {activeTab === "List View" && (
         <View style={styles.exportWrapper}>
           <TouchableOpacity
             style={[styles.exportBtn, !isExportAllow && { opacity: 0.4 }]}
@@ -1070,6 +994,7 @@ const InvoiceRegister = ({ navigation }) => {
             <Text style={styles.exportText}>Export PDF</Text>
           </TouchableOpacity>
         </View>
+        )}
 
       </SafeAreaView>
 
@@ -1283,6 +1208,36 @@ export default InvoiceRegister;
 /* ---------------- STYLES ---------------- */
 
 const styles = StyleSheet.create({
+  tabRow: {
+    flexDirection: "row",
+    width: "100%",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  tabText: {
+    fontSize: 15,
+    fontFamily: "Gilroy-Medium",
+    color: "#6B7280",
+  },
+  tabTextActive: {
+    color: "#1E45E1",
+    fontFamily: "Gilroy-Bold",
+  },
+  tabIndicator: {
+    position: "absolute",
+    bottom: -1,
+    height: 3,
+    width: "60%",
+    borderRadius: 2,
+    backgroundColor: "#1E45E1",
+  },
   container: {
     flex: 1,
     paddingHorizontal: 16,
@@ -1438,21 +1393,24 @@ const styles = StyleSheet.create({
   },
 
   name: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 15,
+    fontFamily:'Gilroy-Semibold',
+    // fontWeight: "600",
     color: "#111827",
   },
 
   sub: {
     fontSize: 12,
     color: "#6B7280",
+     fontFamily:'Gilroy-Medium',
     marginTop: 2,
     marginLeft: 8
   },
 
   amount: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 16,
+     fontFamily:'Gilroy-Semibold',
+    // fontWeight: "600",
   },
   emptyContainer: {
     flex: 1,

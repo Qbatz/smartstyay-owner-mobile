@@ -111,7 +111,8 @@ import AddBookingNewForm from "../src/Component/Customer/AddBookingNew";
 import ApplyBookingToInvoice from "../src/Component/MorePages/Bills/ApplyBookingToInvoice"
 import Requests from "../src/Component/MorePages/Requests/RequestList";
 import GenerateSelectedInvoiceScreen from "../src/Component/MorePages/Bills/GenerateSelectedInvoices"
-
+import ExportConsolidatedView from "../src/Component/MorePages/Reports/ExportConsolidatedView"
+import ConsolidatedPdfPreview from "../src/Component/MorePages/Reports/ConsolidatedPdfPreview"
 
 const SuccessFlow = (props) => {
 
@@ -243,6 +244,8 @@ const SuccessFlow = (props) => {
                     <Navigation.Screen name="ApplyBookingToInvoice" component={ApplyBookingToInvoice}/>
                     <Navigation.Screen name="GenerateSelectedInvoiceScreen" component={GenerateSelectedInvoiceScreen}/>
                      <Navigation.Screen name="Requests" component={Requests} />
+                     <Navigation.Screen name="ExportConsolidatedView" component={ExportConsolidatedView}/>
+                     <Navigation.Screen name="ConsolidatedPdfPreview" component={ConsolidatedPdfPreview}/>
                 </Navigation.Navigator>
             </NavigationContainer>
 
