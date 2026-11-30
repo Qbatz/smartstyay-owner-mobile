@@ -229,6 +229,14 @@ const RetainerFilterSheet = ({
         if (visible) {
 
             setActiveDropdown(null)
+
+            // Status / period can be changed from the quick filter chips in
+            // Bill_Bookings.jsx - pick those up so this sheet doesn't re-apply stale values.
+            if (appliedFilters) {
+                setStatus(appliedFilters.status ? [appliedFilters.status] : []);
+                setSelectedPeriod(appliedFilters.period || "");
+            }
+
             if (!appliedFilters) {
                 setRetainerType([])
                 setStatus([]);

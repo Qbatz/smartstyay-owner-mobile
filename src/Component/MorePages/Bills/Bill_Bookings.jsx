@@ -33,6 +33,8 @@ import AddIcon from "../../../Assets/Images/add-circle.png";
 import TickIcon from "../../../Assets/Images/tick-circle.png";
 import RupeeIcon from "../../../Assets/Images/Rupees.png";
 import TickGreenIcon from "../../../Assets/Images/tickgreen.png";
+import DownArrow from "../../../Assets/Images/direction-down.png";
+import FilterBottomSheet from "../Reports/FilterBottomSheet";
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = width * 0.44;
@@ -257,6 +259,21 @@ const EmptyBookingsState = ({ message, onReset }) => (
   </View>
 );
 
+// True when at least one retainer filter is set (same rules as the filter sheet chips).
+const isBookingFilterActive = (f) =>
+  !!f &&
+  !!(
+    f.startDate ||
+    f.endDate ||
+    f.status ||
+    f.period ||
+    f.floor ||
+    f.room ||
+    f.minAmount !== undefined ||
+    f.maxAmount !== undefined ||
+    (Array.isArray(f.type) && f.type.length > 0)
+  );
+
 const LoadMoreFooter = () => (
   <View style={styles.footerLoader}>
     <ActivityIndicator size="small" color="#1E45E1" />
@@ -289,6 +306,8 @@ const BillBookings = ({
 
   const navigation = useNavigation();
 
+  console.log("retainerList",bookingBills)
+
   // Keep latest props/context functions in refs so callbacks below can stay
   // stable (and memoized rows don't re-render) without going stale.
   const latest = useRef({});
@@ -320,20 +339,65 @@ const BillBookings = ({
   const retainerSummary = bookingBills?.retainerSummary;
 
   const hasActiveBookingFilter = useMemo(
-    () =>
-      !!appliedFilters &&
-      !!(
-        appliedFilters.startDate ||
-        appliedFilters.endDate ||
-        appliedFilters.status ||
-        appliedFilters.period ||
-        appliedFilters.floor ||
-        appliedFilters.room ||
-        appliedFilters.minAmount !== undefined ||
-        appliedFilters.maxAmount !== undefined ||
-        (Array.isArray(appliedFilters.type) && appliedFilters.type.length > 0)
-      ),
+    () => isBookingFilterActive(appliedFilters),
     [appliedFilters]
+  );
+
+  // ----- Quick filters (Status / Period) -----
+  // They write into the same appliedFilters object the RetainerFilterSheet uses,
+  // so both stay in sync. The API takes a single status and a single period.
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  const [periodSheetOpen, setPeriodSheetOpen] = useState(false);
+  const [tempStatus, setTempStatus] = useState([]);
+  const [tempPeriod, setTempPeriod] = useState([]);
+
+  const bookingFilterOptions = bookingBills?.filterOptions || {};
+  const statusOptions = useMemo(
+    () => (bookingFilterOptions.status || []).map((i) => ({ label: i?.name, value: i?.type })),
+    [bookingFilterOptions.status]
+  );
+  const periodOptions = useMemo(
+    () => (bookingFilterOptions.period || []).map((i) => ({ label: i?.name, value: i?.type })),
+    [bookingFilterOptions.period]
+  );
+  const getOptionLabel = (options, value) =>
+    options.find((o) => o.value === value)?.label || value;
+
+  const selectedStatus = appliedFilters?.status || "";
+  const selectedPeriod = appliedFilters?.period || "";
+
+  // Merge a change into the applied filters and reload from page 1 (size 10).
+  // Load-more keeps using these filters (the context stores them on page 1).
+  const applyBookingQuickFilter = async (changes) => {
+    if (!activeHostelId || !canReadBooking) return;
+
+    const next = { ...(appliedFilters || {}), ...changes };
+    Object.keys(next).forEach((k) => {
+      if (next[k] === undefined || next[k] === null || next[k] === "") delete next[k];
+    });
+
+    const active = isBookingFilterActive(next);
+    setAppliedFilters?.(active ? next : null);
+
+    await GetAdvanceBookingBills(activeHostelId, active ? next : {});
+  };
+
+  // Readable names (not API keys) for status / period in the applied-filters bar
+  const displayFilters = useMemo(
+    () =>
+      appliedFilters
+        ? {
+            ...appliedFilters,
+            status: appliedFilters.status
+              ? getOptionLabel(statusOptions, appliedFilters.status)
+              : appliedFilters.status,
+            period: appliedFilters.period
+              ? getOptionLabel(periodOptions, appliedFilters.period)
+              : appliedFilters.period,
+          }
+        : appliedFilters,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [appliedFilters, statusOptions, periodOptions]
   );
 
   // ----- Data loading -----
@@ -417,7 +481,7 @@ const BillBookings = ({
         <>
           {hasActiveBookingFilter && (
             <AppliedFiltersBar
-              filters={appliedFilters}
+              filters={displayFilters}
               onReset={handleResetBookingFilters}
             />
           )}
@@ -427,7 +491,7 @@ const BillBookings = ({
     [
       hasBookings,
       hasActiveBookingFilter,
-      appliedFilters,
+      displayFilters,
       retainerSummary,
       handleResetBookingFilters,
     ]
@@ -450,8 +514,58 @@ const BillBookings = ({
 
   const hasHostels = hostelList?.length > 0;
 
+  const showQuickFilters =
+    canReadBooking && (statusOptions.length > 0 || periodOptions.length > 0);
+
   return (
     <View style={styles.container}>
+      {showQuickFilters && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={styles.quickFilterScroll}
+        >
+          <View style={styles.quickFilterRow}>
+            {statusOptions.length > 0 && (
+              <TouchableOpacity
+                style={[styles.quickFilterBox, !!selectedStatus && styles.quickFilterBoxActive]}
+                onPress={() => {
+                  setTempStatus(selectedStatus ? [selectedStatus] : []);
+                  setStatusSheetOpen(true);
+                }}
+              >
+                <Text style={[styles.quickFilterText, !!selectedStatus && styles.quickFilterTextActive]}>
+                  {selectedStatus ? getOptionLabel(statusOptions, selectedStatus) : "Status"}
+                </Text>
+                <Image
+                  source={DownArrow}
+                  style={[styles.quickFilterArrow, !!selectedStatus && { tintColor: "#fff" }]}
+                />
+              </TouchableOpacity>
+            )}
+
+            {periodOptions.length > 0 && (
+              <TouchableOpacity
+                style={[styles.quickFilterBox, !!selectedPeriod && styles.quickFilterBoxActive]}
+                onPress={() => {
+                  setTempPeriod(selectedPeriod ? [selectedPeriod] : []);
+                  setPeriodSheetOpen(true);
+                }}
+              >
+                <Text style={[styles.quickFilterText, !!selectedPeriod && styles.quickFilterTextActive]}>
+                  {selectedPeriod ? getOptionLabel(periodOptions, selectedPeriod) : "Month"}
+                </Text>
+                <Image
+                  source={DownArrow}
+                  style={[styles.quickFilterArrow, !!selectedPeriod && { tintColor: "#fff" }]}
+                />
+              </TouchableOpacity>
+            )}
+          </View>
+        </ScrollView>
+      )}
+
       {!canReadBooking && !loading ? (
         <EmptyBookingsState message="You don’t have permission to view bookings" />
       ) : (
@@ -497,6 +611,45 @@ const BillBookings = ({
           <Image source={FilterIcon} style={styles.filterIcon} />
         </TouchableOpacity>
       )}
+
+      {/* Quick filter sheets */}
+      <FilterBottomSheet
+        visible={statusSheetOpen}
+        title="Select Status"
+        options={statusOptions}
+        selectedValues={tempStatus}
+        setSelectedValues={setTempStatus}
+        isSingleSelect={true}
+        onReset={async () => {
+          setTempStatus([]);
+          setStatusSheetOpen(false);
+          await applyBookingQuickFilter({ status: undefined });
+        }}
+        onApply={async () => {
+          setStatusSheetOpen(false);
+          await applyBookingQuickFilter({ status: tempStatus[0] || undefined });
+        }}
+        onClose={() => setStatusSheetOpen(false)}
+      />
+
+      <FilterBottomSheet
+        visible={periodSheetOpen}
+        title="Select Month"
+        options={periodOptions}
+        selectedValues={tempPeriod}
+        setSelectedValues={setTempPeriod}
+        isSingleSelect={true}
+        onReset={async () => {
+          setTempPeriod([]);
+          setPeriodSheetOpen(false);
+          await applyBookingQuickFilter({ period: undefined });
+        }}
+        onApply={async () => {
+          setPeriodSheetOpen(false);
+          await applyBookingQuickFilter({ period: tempPeriod[0] || undefined });
+        }}
+        onClose={() => setPeriodSheetOpen(false)}
+      />
     </View>
   );
 };
@@ -504,6 +657,45 @@ const BillBookings = ({
 export default BillBookings;
 
 const styles = StyleSheet.create({
+  // Quick filter chips (same look as the Receipt quick filters)
+  quickFilterScroll: {
+    paddingRight: 8,
+  },
+  quickFilterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  quickFilterBox: {
+    paddingVertical: 4,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    marginRight: 8,
+    backgroundColor: "#fff",
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  quickFilterBoxActive: {
+    backgroundColor: "#1D4ED8",
+    borderColor: "#1D4ED8",
+  },
+  quickFilterText: {
+    textAlign: "center",
+    color: "#374151",
+    fontSize:14,fontFamily:'Gilroy-Medium'
+  },
+  quickFilterTextActive: {
+    color: "#fff",
+  },
+  quickFilterArrow: {
+    width: 16,
+    height: 16,
+    marginLeft: 6,
+  },
   listContent: {
     paddingTop: 0,
     flexGrow: 1,
@@ -1186,6 +1378,9 @@ filterChip: {
     paddingVertical: 7,
     borderRadius: 18,
     marginRight: 6,
+},
+filterChipText:{
+  fontSize:13,fontFamily:'Gilroy-Medium'
 },
 
 filterChipLabel: {
