@@ -9,7 +9,7 @@ import {
   Image,
   Keyboard,
   TouchableWithoutFeedback, StyleSheet, NativeModules,
-  Modal
+  Modal,ActivityIndicator
 } from "react-native";
 import { BackHandler } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -74,7 +74,8 @@ const BillDetailsSheet = ({
   const { BillDetails, loading, GetAllBillDetails, RecordPayment, GetInitializeRefundDetails, CreateRefund,
     refundError, BillPdfdetails, getBillsPdfDetails, getReceiptPdfDetails, downloadReceipt, DeleteReceipt,
     downloadBill, shareBillOnWhatsapp, shareReceiptOnWhatsapp, GetReceiptsList, receiptsList, MarkBillAsUnpaid, GetAdvanceCreditDetails,
-    GetInitializeAdvanceRedeem, GetInitializeRecordPaymentDetails, GetInitializeDiscountDetails } = useContext(BillContext);
+    GetInitializeAdvanceRedeem, GetInitializeRecordPaymentDetails, GetInitializeDiscountDetails,
+  deleteInvoice } = useContext(BillContext);
   const { activeHostelId } = useContext(CommonContexts);
   const { bankList, getBankListByHostel } = useContext(BankingContext)
   const { getParticularHostelDetails, PGDetails } = useContext(PGContext);
@@ -130,6 +131,8 @@ const BillDetailsSheet = ({
   const [showAdditionalAdvance, setShowAdditionalAdvance] = useState(false);
   const [showAdjustments, setShowAdjustments] = useState(false);
   const [showRetainer, setShowRetainer] = useState(false)
+  const [deleteTenants, setDeleteTenants] = useState(false)
+  const [spinnerLoader, setSpinnerLoader] = useState(false)
 
 
   const formatEBDate = (date) => {
@@ -761,6 +764,47 @@ const BillDetailsSheet = ({
     setShowMenu(false);
     onClose();
 
+  }
+
+
+   const handleDeleteBill = async () => {
+    setSpinnerLoader(true)
+    try {
+
+      if (selectedBill) {
+
+        const res = await deleteInvoice(activeHostelId, selectedBill?.invoiceId)
+        console.log("deleteInvoiceDetail", res)
+        if (res?.success) {
+          setModalMessage(res?.message)
+          setShowSuccessModal(true)
+          setModalType("success")
+          // setShowBillDetails(false)
+            
+
+          setTimeout(() => {
+            setShowSuccessModal(false)
+            setSpinnerLoader(false)
+            setDeleteTenants(false);
+              onClose()
+          // setShowBillDetails(false)
+          setShowPayments(false)
+          }, 1200);
+        } else {
+          setModalMessage(res?.message)
+          setShowSuccessModal(true)
+          setModalType("error")
+          setTimeout(() => {
+            setShowSuccessModal(false)
+            setDeleteTenants(false);
+            setSpinnerLoader(false)
+          }, 1200);
+        }
+      }
+    } catch (error) {
+      console.log( error?.message)
+      setSpinnerLoader(false)
+    }
   }
 
 
@@ -2657,13 +2701,13 @@ const BillDetailsSheet = ({
                 <TouchableOpacity
                   style={[
                     styles.popupRow,
-                    isBillLocked && styles.popupRowDisabled,
+                    selectedBill?.invoiceMode != "MANUAL" && styles.popupRowDisabled,
                   ]}
-                  disabled={isBillLocked && !canDeleteInvoice}
-                // onPress={() => {
-                //   setShowMenu(false);
-                //   setDeleteTenants(true);
-                // }}
+                  disabled={selectedBill?.invoiceMode != "MANUAL" && !canDeleteInvoice}
+                onPress={() => {
+                  setShowMenu(false);
+                  setDeleteTenants(true);
+                }}
                 >
                   <Image
                     source={require("../../../Assets/Images/trash.png")}
@@ -2672,7 +2716,7 @@ const BillDetailsSheet = ({
                   <Text
                     style={[
                       styles.popupText,
-                      isBillLocked && styles.popupTextDisabled,
+                      selectedBill?.invoiceMode != "MANUAL" && styles.popupTextDisabled,
                     ]}
                   >
                     Delete
@@ -2785,6 +2829,49 @@ const BillDetailsSheet = ({
           </View>
         </View>
       </Modal>
+
+
+          {deleteTenants && (
+                  <Modal
+                    transparent
+                    animationType="fade"
+                    visible={deleteTenants}
+                    onRequestClose={() => setDeleteTenants(false)}
+                  >
+                    <View style={styles.deleteOverlay}>
+                      <View style={styles.deleteBox}>
+      
+                        <Text style={styles.deleteTitle}>Delete Bill?</Text>
+                        <Text style={styles.deleteSub}>
+                          Are you sure you want to delete this Bill?
+                        </Text>
+      
+                        <View style={styles.deleteBtnRow}>
+                          <TouchableOpacity
+                            style={styles.deletecancelBtn}
+                            onPress={() => setDeleteTenants(false)}
+                          >
+                            <Text style={styles.dltcancelText}>Cancel</Text>
+                          </TouchableOpacity>
+      
+                          <TouchableOpacity
+                            style={styles.deleteBtn}
+                            onPress={() => {
+                              console.log("DELETE CONFIRMED");
+                              handleDeleteBill()
+                              
+                            }}
+                          >
+                            <Text style={styles.deleteBtnText}>Delete</Text>
+                            {spinnerLoader ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
+                          </TouchableOpacity>
+                        </View>
+      
+                      </View>
+                    </View>
+                  </Modal>
+                )}
+      
 
 
     </>
@@ -3946,6 +4033,92 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: "Gilroy-Bold",
     color: "#111827",
+  },
+
+  deleteOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  deleteBox: {
+    width: "90%",
+    backgroundColor: "#fff",
+    padding: 25,
+    borderRadius: 15,
+    alignItems: "center",
+    elevation: 10,
+    gap: 10
+  },
+
+  deleteTitle: {
+    fontSize: 18,
+    fontFamily: "Gilroy-Bold",
+    color: "#111",
+    marginBottom: 10,
+  },
+
+  deleteSub: {
+    fontSize: 14,
+    color: "#555",
+    textAlign: "center",
+    marginBottom: 25,
+  },
+
+  deleteBtnRow: {
+    flexDirection: "row",
+    // justifyContent: "space-between",
+    width: "100%",
+  },
+  ReceiptcancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#2D6CDF",
+    alignItems: "center",
+    marginRight: 30,
+  },
+  receiptDeleteBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: "#2D6CDF",
+    alignItems: "center",
+  },
+
+
+
+  dltcancelText: {
+    fontSize: 16,
+    fontFamily: "Gilroy-Semibold",
+    color: "#2D6CDF",
+  },
+
+  deleteBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: "#2D6CDF",
+    alignItems: "center",
+    justifyContent: 'center',
+    flexDirection: 'row'
+    // marginLeft: 10,
+  },
+  deletecancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#DCDCDC',
+    alignItems: "center",
+    marginRight: 5
+  },
+   deleteBtnText: {
+    fontSize: 16,
+    fontFamily: "Gilroy-Semibold",
+    color: "#fff",
   },
 
 

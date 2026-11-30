@@ -1292,16 +1292,94 @@ export const SettingProvider = ({ children }) => {
     }
   };
 
-  const consolidatedInvoiceList=async(hostelId,filters)=>{
+  // Consolidated invoice PDF (Export Collection Sheet) → returns the PDF link
+  const downloadConsolidatedInvoice = async (hostelId, filters = {}) => {
+    if (!hostelId) {
+      return { success: false, message: "Invalid hostelId" };
+    }
+    try {
+      const axios = getAxios();
 
+      const body = {
+        search: filters.search || undefined,
+        paymentStatus: filters.paymentStatus?.length ? filters.paymentStatus : undefined,
+        invoiceModes: filters.invoiceModes?.length ? filters.invoiceModes : undefined,
+        invoiceTypes: filters.invoiceTypes?.length ? filters.invoiceTypes : undefined,
+        createdBy: filters.createdBy?.length ? filters.createdBy : undefined,
+        period: filters.period || undefined,
+        minPaidAmount: filters.minPaidAmount ?? undefined,
+        maxPaidAmount: filters.maxPaidAmount ?? undefined,
+        minOutstandingAmount: filters.minOutstandingAmount ?? undefined,
+        maxOutstandingAmount: filters.maxOutstandingAmount ?? undefined,
+        startDate: filters.startDate || undefined,
+        endDate: filters.endDate || undefined,
+        floorIds: filters.floorIds?.length ? filters.floorIds : undefined,
+        includePaidInvoice: filters.includePaidInvoice,
+        includeEmptyBeds: filters.includeEmptyBeds,
+        groupBy: filters.groupBy || undefined,
+        includeSubTotals: filters.includeSubTotals,
+        includeGrandTotal: filters.includeGrandTotal,
+        includeHostelName: filters.includeHostelName,
+        isPaginated: filters.isPaginated ?? false,
+        page: filters.page,
+        size: filters.size,
+      };
+
+      const cleanBody = Object.fromEntries(
+        Object.entries(body).filter(([_, v]) => v !== undefined && v !== null && v !== "")
+      );
+
+      const res = await axios.post(
+        `/v2/reports/download/invoice/consolidated/${hostelId}`,
+        cleanBody
+      );
+
+      if (res?.status === 200) {
+        const d = res.data;
+        // link may come as a plain string or inside an object
+        const url = typeof d === "string"
+          ? d
+          : d?.url ?? d?.fileUrl ?? d?.pdfUrl ?? d?.link ?? d?.downloadUrl
+            ?? (typeof d?.data === "string" ? d.data : d?.data?.url);
+        return url ? { success: true, url } : { success: false, message: "PDF link missing" };
+      }
+      return { success: false, message: "Download failed" };
+    } catch (err) {
+      console.log("CONSOLIDATED PDF ERROR →", err.response?.data || err?.message);
+      return { success: false, message: err.response?.data?.message || err?.message || "Download failed" };
+    }
+  };
+
+  // options.store === false → just return the data (used by the export preview so the
+  // Invoice Register list keeps showing its own filtered data).
+  const consolidatedInvoiceList=async(hostelId,filters,options={})=>{
+console.log("filterssect",filters)
     const axios= getAxios();
+     const token = await retriveData("token");
 
-    const params={}
+    const payload={
+      floorIds: filters?.floorIds,
+      paymentStatus: filters?.paymentStatus,
+      // From the consolidated "Filter by" sheet — undefined values are dropped from the JSON body.
+      search: filters?.search,
+      startDate: filters?.startDate, // DD-MM-YYYY
+      endDate: filters?.endDate,
+      period: filters?.period,
+      includePaidInvoice: filters?.includeFullyPaid,
+      includeEmptyBeds: filters?.includeFullyPaid,
+    }
 
     try{
-      const res= await axios.post(`/v2/reports/invoice/consolidated/${hostelId}`,{})
+      const res= await axios.post(`/v2/reports/invoice/consolidated/${hostelId}`, payload
+        // {
+        //   headers: {
+        //     Authorization: `Bearer ${token}`,
+        //   },
+        //   params: params
+        // }
+       )
       console.log("kirpa",res)
-      if(res.status ===200){
+      if(res.status ===200 && options?.store !== false){
         setConsolidatedInvoice(res?.data)
       }
         return {
@@ -1326,7 +1404,7 @@ export const SettingProvider = ({ children }) => {
       getElectricity, updateElectricity, changeRoomHostelElectricity, getBillingConfig, addBillingRecurring, getRoleByHostel,
       getRoleModules, addRole, updateRole, deleteRole, loading, setLoading, getUsersByHostel, addUser, updateUser, deleteUser, getReportsByHostel, Reportsdetails, GetInvoiceReports, invoiceReports, getTenantRegisterReport, GetExpenseRegisterReport, getReceiptRegisterReport, downloadReceiptReport,
       downloadExpenseReport, downloadInvoiceReport, getHostelPlans, getCurrentHostelPlan, NewupdateElectricityRule, postSubscription, verfiyPayment, currentPlan, downloadSubscriptionBill, billingRuleData,
-      getTenantReportDownload,consolidatedInvoiceList,consolidateInvoice
+      getTenantReportDownload,consolidatedInvoiceList,consolidateInvoice,downloadConsolidatedInvoice
     }}>
       {children}
     </ElectricityContext.Provider>

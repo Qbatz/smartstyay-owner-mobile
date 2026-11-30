@@ -1,11 +1,22 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { Animated, Dimensions, FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Dimensions, FlatList, Image, PanResponder, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import { useHasPermission } from "../../../Utils/useHasPermission";
 import { UseSetting } from "../../../Context/SettingContext";
 import { CommonContexts } from "../../../Context/CommonContext";
 import LinearGradient from "react-native-linear-gradient";
 import DoorIcon from "../../../Assets/Images/doorIcon.png"
 import BedIcon from "../../../Assets/Images/bedReportsIcon.png"
+import FilterBottomSheet from "./FilterBottomSheet";
+import DownArrow from "../../../Assets/Images/direction-down.png";
+import Loader from "../../Loader/Loader";
+import FilterIcon from "../../../Assets/Images/filter.png";
+import EmptyState from "../../../Assets/Images/Empty_state.png";
+import dayjs from "dayjs";
+import ConsolidatedFilterSheet, { EMPTY_CONSOLIDATED_FILTERS } from "./ConsolidatedFilterSheet";
+import { PGContext } from "../../../Context/PGContext";
+import { useNavigation } from "@react-navigation/native";
+
+
 
 
 const { width } = Dimensions.get("window");
@@ -13,10 +24,23 @@ const { width } = Dimensions.get("window");
 const ConsolidatedViewInvoice = ({ }) => {
 
 
+      const { getParticularHostelDetails, PGDetails } = useContext(PGContext);
     const { activeHostelId, } = useContext(CommonContexts);
     const { consolidatedInvoiceList, consolidateInvoice } = UseSetting()
+    const [statusSheetOpen, setStatusSheetOpen] = useState(false)
+    const [tempStatus, setTempStatus] = useState([])
+    const [tempFloor, setTempFloor] = useState([])
+    const [showFloorFilter, setShowFloorFilter] = useState(false)
+    const [loading, setLoading] = useState(false)
+    const [showCommonFilter,setShowCommonFilter]=useState(false)
+    const [appliedCommon, setAppliedCommon] = useState({
+        search: "", startDate: null, endDate: null, period: null, includeFullyPaid: false,
+        
+    })
 
-    console.log("silalna", consolidateInvoice)
+    
+
+    console.log("ConsolidatedInv", consolidateInvoice)
 
     const {
         canWriteModule: canWriteReports,
@@ -25,14 +49,31 @@ const ConsolidatedViewInvoice = ({ }) => {
         canDeleteModule: canDeleteReports,
     } = useHasPermission("Reports")
 
+     const isValidSubscription = PGDetails?.isSubscriptionActive;
+     const isExportAllow = isValidSubscription && canReadReports;
+
     const fetchConsolidatedReports = async () => {
-        const res = await consolidatedInvoiceList(activeHostelId)
-        console.log("newlistof", res)
+        setLoading(true)
+        try {
+            const res = await consolidatedInvoiceList(activeHostelId)
+            console.log("newlistof", res)
+        } catch (error) {
+            setLoading(false)
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
         fetchConsolidatedReports()
     }, [])
+
+    // useEffect(()=>{
+    //     if(showFloorFilter){
+    //         setShowFloorFilter(!showFloorFilter)
+    //     }
+    // },[showFloorFilter])
+
 
     const AnimatedNumber = ({ value, duration = 800 }) => {
         console.log("karana", value)
@@ -71,135 +112,374 @@ const ConsolidatedViewInvoice = ({ }) => {
         return <Text>{displayValue}</Text>;
     };
 
+
+    const statusOptions = consolidateInvoice?.filters?.paymentStatus?.map(i => ({
+        label: i?.label,
+        value: i?.key,
+    }))
+
+    const floorOptions = consolidateInvoice?.filters?.floors.map(i => ({
+        label: i?.floorName,
+        value: i?.floorId,
+    }))
+
+    console.log(tempFloor)
+
+    const applyTopFilter = async (overrides = {}) => {
+        console.log("jillana")
+        setLoading(true)
+        try {
+            const common = { ...appliedCommon, ...overrides }
+
+            const filters = {
+                floorIds: overrides.floorIds ?? tempFloor ?? [],
+                paymentStatus: overrides.paymentStatus ?? tempStatus ?? [],
+                search: common.search?.trim() || undefined,
+                startDate: common.startDate ? dayjs(common.startDate).format("DD-MM-YYYY") : undefined,
+                endDate: common.endDate ? dayjs(common.endDate).format("DD-MM-YYYY") : undefined,
+                period: common.period || undefined,
+                includeFullyPaid: common.includeFullyPaid || undefined,
+            }
+
+            const res = await consolidatedInvoiceList(activeHostelId, filters)
+            console.log("parapu", res)
+        } catch (error) {
+            setLoading(false)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    // Only floors that actually have beds to show (filters can leave floors/rooms empty).
+    const navigation = useNavigation()
+
+    // Export page makes its own selection — list filters are not passed.
+    const openExportPage = () => {
+        navigation.navigate("ExportConsolidatedView", {
+            filterOptions: consolidateInvoice?.filters,
+        })
+    }
+
+    const visibleFloors = (consolidateInvoice?.floors || []).filter(f =>
+        (f?.rooms || []).some(r => (r?.beds || []).length > 0)
+    )
+    const listData = [{ __type: "summary" }, { __type: "filters" }, ...visibleFloors]
+
+    const hasActiveFilters =
+        (tempStatus?.length || 0) > 0 ||
+        (tempFloor?.length || 0) > 0 ||
+        !!appliedCommon.search ||
+        !!appliedCommon.startDate ||
+        !!appliedCommon.endDate ||
+        !!appliedCommon.period ||
+        !!appliedCommon.includeFullyPaid
+
+    const resetAllFilters = async () => {
+        const { paymentStatus, floorIds, ...common } = EMPTY_CONSOLIDATED_FILTERS
+        setTempStatus([])
+        setTempFloor([])
+        setAppliedCommon(common)
+        setShowCommonFilter(false)
+        await fetchConsolidatedReports()
+    }
+
     return (
+        <>
 
-        <View style={styles.container}>
-            <LinearGradient
-                colors={["#FFFFFF", "#E7F1FF"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.summaryCard}
-            >
-                <View style={styles.cardTopRow}>
-                    <View style={styles.cardContent}>
-                        <Text style={styles.cardTitle}>car</Text>
+            {loading && <Loader />}
 
-                        <Text style={[styles.cardValue,]}>
-                            ₹
+            <View style={styles.container}>
+                {/* One list: [summary card, filter row (sticky), ...floors].
+                    The card scrolls away, the filter row stays pinned at the top. */}
+                <FlatList
+                    data={listData}
+                    keyExtractor={(item, index) => String(item?.__type ?? item?.floorId ?? index)}
+                    stickyHeaderIndices={[1]}
+                    contentContainerStyle={{ flexGrow: 1, paddingBottom: 80 }}
+                    showsVerticalScrollIndicator={false}
+                    ListFooterComponent={
+                        !loading && visibleFloors.length === 0 ? (
+                            <View style={styles.emptyContainer}>
+                                <Image source={EmptyState} style={styles.emptyIcon} resizeMode="contain" />
+                                <Text style={styles.emptyTitle}>No Reports available</Text>
+                                <Text style={styles.emptySubTitle}>
+                                    {hasActiveFilters
+                                        ? "No tenants match the selected filters."
+                                        : "There are no invoices to show yet."}
+                                </Text>
+                                {hasActiveFilters && (
+                                    <TouchableOpacity style={styles.emptyResetBtn} onPress={resetAllFilters}>
+                                        <Text style={styles.emptyResetText}>Reset Filters</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        ) : null
+                    }
+                    renderItem={(rooms) => {
 
-                            <AnimatedNumber value={consolidateInvoice?.invoiceHeader?.totalAmount} />
-                        </Text>
-                    </View>
+                        if (rooms.item?.__type === "summary") return (
+                <LinearGradient
+                    colors={["#FFFFFF", "#E7F1FF"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.summaryCard}
+                >
+                    <View style={styles.cardTopRow}>
+                        <View style={styles.cardContent}>
+                            <Text style={styles.cardTitle}>car</Text>
 
-                    <View style={styles.gapLine} />
+                            <Text style={[styles.cardValue,]}>
+                                ₹
 
-                    <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                        <View style={styles.subcard}>
-                            <Text style={styles.subText}>Tenants</Text>
-                            <Text style={styles.subvalueTxt}>7</Text>
+                                <AnimatedNumber value={consolidateInvoice?.invoiceHeader?.totalAmount} />
+                            </Text>
                         </View>
 
-                        <View style={styles.subcard}>
-                            <Text style={styles.subText}>Invoices</Text>
-                            <Text style={styles.subvalueTxt}>9</Text>
-                        </View>
+                        <View style={styles.gapLine} />
 
-                        <View style={styles.subcard}>
-                            <Text style={styles.subText}>Overdue</Text>
-                            <Text style={styles.subvalueTxt}>7</Text>
-                        </View>
-                    </View>
-
-
-                </View>
-            </LinearGradient>
-
-            <View style={{flexDirection:'row',alignItems:'center',marginTop:10}}>
-                <TouchableOpacity style={styles.filterBox}>
-                    <Text>Status</Text>
-                </TouchableOpacity>
-
-                 <TouchableOpacity  style={[styles.filterBox,{marginLeft:8}]}>
-                    <Text>Floor</Text>
-                </TouchableOpacity>
-            </View>
-
-            <FlatList
-                data={consolidateInvoice?.floors}
-                keyExtractor={(item) => item?.floorId}
-                contentContainerStyle={{ flexGrow: 1, paddingBottom: 80 }}
-                showsVerticalScrollIndicator={false}
-                renderItem={(rooms) => {
-                    { console.log("reallypar", rooms) }
-                    return (
-                        <>
-                            <View style={{ marginTop: 5, marginBottom: 8 }}>
-                                <Text style={{ fontSize: 18, fontFamily: 'Gilroy-Semibold', color: '#4B4B4B' }}>{rooms?.item?.floorName}</Text>
+                        <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                            <View style={styles.subcard}>
+                                <Text style={styles.subText}>Tenants</Text>
+                                <Text style={styles.subvalueTxt}>7</Text>
                             </View>
 
+                            <View style={styles.subcard}>
+                                <Text style={styles.subText}>Invoices</Text>
+                                <Text style={styles.subvalueTxt}>9</Text>
+                            </View>
 
-                            <FlatList data={rooms.item?.rooms}
-                                keyExtractor={(rooms) => rooms?.roomId}
-                                renderItem={(i) => {
-                                    { console.log("pinana", i) }
-                                    return (
-                                        <FlatList
-                                            data={i.item?.beds}
-                                            keyExtractor={(i) => i.bedId}
-                                            renderItem={beds => {
-                                                { console.log("bedy", beds) }
-                                                return (
-                                                    <>
-                                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical:5,alignItems:'center' }}>
+                            <View style={styles.subcard}>
+                                <Text style={styles.subText}>Overdue</Text>
+                                <Text style={styles.subvalueTxt}>7</Text>
+                            </View>
+                        </View>
 
-                                                            <View>
 
-                                                                <Text style={{ fontSize: 16, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds.item?.tenantName}</Text>
-                                                                <View style={{ flexDirection: 'row', marginTop: 5,alignItems:'center' }}>
-                                                                    <View style={styles.stayDetailSeg}>
-                                                                        <Image source={DoorIcon} style={styles.iconsstyle} />
-                                                                        <Text style={styles.stayDetailTxt}>{i.item?.roomName}</Text>
+                    </View>
+                </LinearGradient>
+                        );
+
+                        if (rooms.item?.__type === "filters") return (
+                <View style={styles.stickyFilterRow}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center',}}>
+                    <TouchableOpacity style={styles.filterBox}
+                        onPress={() => setStatusSheetOpen(true)}>
+                        <Text>Status</Text>
+                        <Image
+                            source={DownArrow}
+                            style={{ width: 14, height: 14, marginLeft: 5 }}
+                        />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={[styles.filterBox, { marginLeft: 8 }]}
+                        onPress={() => setShowFloorFilter(true)}>
+                        <Text>Floor</Text>
+                        <Image
+                            source={DownArrow}
+                            style={{ width: 14, height: 14, marginLeft: 5 }}
+                        />
+                    </TouchableOpacity>
+                    </View>
+
+                    <TouchableOpacity style={{borderWidth:1,borderColor:"#E2E2E2",borderRadius:10,
+                        paddingVertical:4,paddingHorizontal:8
+                    }}
+                    onPress={()=>setShowCommonFilter(true)}>
+                        <Image source={FilterIcon} style={{width:20,height:20}}/>
+                    </TouchableOpacity>
+                </View>
+                        );
+
+                        return (
+                            <>
+                                <View style={{ marginTop: 5, marginBottom: 8 }}>
+                                    <Text style={{ fontSize: 18, fontFamily: 'Gilroy-Semibold', color: '#4B4B4B' }}>{rooms?.item?.floorName}</Text>
+                                </View>
+
+
+                                <FlatList data={rooms.item?.rooms}
+                                    scrollEnabled={false}
+                                    keyExtractor={(rooms) => rooms?.roomId}
+                                    renderItem={(i) => {
+
+                                        return (
+                                            <FlatList
+                                                data={i.item?.beds}
+                                                scrollEnabled={false}
+                                                keyExtractor={(i) => i.bedId}
+                                                renderItem={beds => {
+
+                                                    return (
+                                                        <>
+                                                            <TouchableOpacity style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, alignItems: 'center' }}>
+
+                                                                <View>
+
+                                                                    <Text style={{ fontSize: 16, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds.item?.tenantName}</Text>
+                                                                    <View style={{ flexDirection: 'row', marginTop: 5, alignItems: 'center' }}>
+                                                                        <View style={styles.stayDetailSeg}>
+                                                                            <Image source={DoorIcon} style={styles.iconsstyle} />
+                                                                            <Text style={styles.stayDetailTxt}>{i.item?.roomName}</Text>
+                                                                        </View>
+
+                                                                        <View style={[styles.stayDetailSeg, { marginLeft: 6 }]}>
+                                                                            <Image source={BedIcon} style={styles.iconsstyle} />
+                                                                            <Text style={styles.stayDetailTxt}>{beds.item?.bedName}</Text>
+                                                                        </View>
+
+                                                                        <Text style={[styles.statusTxt,
+                                                                        {
+                                                                            color: beds.item?.status === "Pending" ? "#E02D2D" : "#D98500",
+                                                                            backgroundColor: beds.item?.status === "Pending" ? "#FFF5F5" : "#FFF4E0"
+                                                                        }
+                                                                        ]}>
+
+                                                                            {beds.item?.status}</Text>
                                                                     </View>
-
-                                                                    <View style={[styles.stayDetailSeg, { marginLeft: 6 }]}>
-                                                                        <Image source={BedIcon} style={styles.iconsstyle} />
-                                                                        <Text style={styles.stayDetailTxt}>{beds.item?.bedName}</Text>
-                                                                    </View>
-
-                                                                    <Text style={[styles.statusTxt,
-                                                                        {color: beds.item?.status === "Pending" ? "#E02D2D" : "#D98500",
-                                                                            backgroundColor : beds.item?.status === "Pending" ? "#FFF5F5" : "#FFF4E0"
-                                                                         }
-                                                                    ]}>
-                                                                        
-                                                                        {beds.item?.status}</Text>
                                                                 </View>
-                                                            </View>
 
-                                                            <View>
+                                                                <View>
 
-                                                                 <Text style={{ fontSize: 17, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds?.item?.totalPendingAmount}</Text>
-                                                                 <Text style={styles.ivcTxt}>{beds.item?.invoiceCount} invoice</Text>
+                                                                    <Text style={{ fontSize: 17, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds?.item?.totalPendingAmount}</Text>
+                                                                    <Text style={styles.ivcTxt}>{beds.item?.invoiceCount} invoice</Text>
 
-                                                            </View>
-
-                                                           
-                                                        </View>
-
-                                                        <View style={{ borderBottomWidth: 0.8, marginVertical: 10, borderColor: '#EFEFEF' }} />
-                                                    </>
-                                                )
-                                            }} />
+                                                                </View>
 
 
-                                    )
-                                }} />
-                        </>
-                    )
+                                                            </TouchableOpacity>
 
-                }} />
+                                                            <View style={{ borderBottomWidth: 0.8, marginVertical: 10, borderColor: '#EFEFEF' }} />
+                                                        </>
+                                                    )
+                                                }} />
 
-        </View>
+
+                                        )
+                                    }} />
+                            </>
+                        )
+
+                    }} />
+
+             {/* {activeTab === "List View" && ( */}
+                     <View style={styles.exportWrapper}>
+                       <TouchableOpacity
+                         style={[styles.exportBtn, !isExportAllow && { opacity: 0.4 }]}
+                         disabled={!isExportAllow}
+                         // style={styles.exportBtn}
+                         onPress={openExportPage}
+                         >
+                         <Text style={styles.exportText}>Export PDF</Text>
+                       </TouchableOpacity>
+                     </View>
+                     {/* )} */}
+
+                <FilterBottomSheet
+                    visible={statusSheetOpen}
+                    title="Collection Status"
+                    options={statusOptions || []}
+                    selectedValues={tempStatus}
+                    setSelectedValues={setTempStatus}
+
+                    onReset={async () => {
+                        //   setTempStatus([]);
+                        //   setBillStatus([]);
+                        setStatusSheetOpen(false);
+                        setTempStatus(null)
+                        //   setFromDate(null);
+                        //   setToDate(null);
+                        //   setBillStatus([]);
+                        //   setType([]);
+                        //   setMode([]);
+                        //   setCreatedBy([]);
+
+                        //   setAppliedFilters(null);
+                        //   setFilterError("")
+                        //   setBillsPage(1)
+                        //   setHasMoreBills(true)
+
+                          await fetchConsolidatedReports();
+                    }}
+
+                    onApply={async () => {
+                        //   setBillStatus(tempStatus);
+                        setStatusSheetOpen(false);
+
+                          await applyTopFilter();
+                    }}
+
+                    onClose={() => setStatusSheetOpen(false)}
+                // isSingleSelect={true}
+                />
+
+
+                <FilterBottomSheet
+                    visible={showFloorFilter}
+                    title="Floor"
+                    options={floorOptions || []}
+                    selectedValues={tempFloor}
+                    setSelectedValues={setTempFloor}
+
+                    onReset={async () => {
+                        //   setTempStatus([]);
+                        //   setBillStatus([]);
+                        setShowFloorFilter(false);
+                        setTempFloor(null)
+                        //   setFromDate(null);
+                        //   setToDate(null);
+                        //   setBillStatus([]);
+                        //   setType([]);
+                        //   setMode([]);
+                        //   setCreatedBy([]);
+
+                        //   setAppliedFilters(null);
+                        //   setFilterError("")
+                        //   setBillsPage(1)
+                        //   setHasMoreBills(true)
+
+                        //   await applyTopFilters({
+                        //     paymentStatus: [],
+                        //     selectedType: type,
+                        //     selectedMode: mode,
+                        //     selectedCreatedBy: createdBy,
+                        //   });
+                    }}
+
+                    onApply={async () => {
+                        //   setBillStatus(tempStatus);
+                        setShowFloorFilter(false);
+
+                        await applyTopFilter();
+                    }}
+
+                    onClose={() => setShowFloorFilter(false)}
+                // isSingleSelect={true}
+                />
+
+
+                <ConsolidatedFilterSheet
+                    visible={showCommonFilter}
+                    filterOptions={consolidateInvoice?.filters}
+                    value={{
+                        ...appliedCommon,
+                        paymentStatus: tempStatus || [],
+                        floorIds: tempFloor || [],
+                    }}
+                    onApply={async (next) => {
+                        const { paymentStatus, floorIds, ...common } = next
+                        setTempStatus(paymentStatus)
+                        setTempFloor(floorIds)
+                        setAppliedCommon(common)
+                        setShowCommonFilter(false)
+                        await applyTopFilter({ ...common, paymentStatus, floorIds })
+                    }}
+                    onResetAll={resetAllFilters}
+                    onClose={() => setShowCommonFilter(false)}
+                />
+
+
+            </View>
+        </>
     )
 
 }
@@ -226,7 +506,7 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.04,
         shadowRadius: 4,
         elevation: 2,
-        marginTop:3,
+        marginTop: 3,
 
         marginRight: 12,
         //  marginTop: 5
@@ -301,22 +581,113 @@ const styles = StyleSheet.create({
     },
     stayDetailSeg:
         { flexDirection: 'row', alignItems: 'center' },
-    stayDetailTxt:{
-        fontSize:13,fontFamily:'Gilroy-Medium'
+    stayDetailTxt: {
+        fontSize: 13, fontFamily: 'Gilroy-Medium'
     },
-    ivcTxt:{
-        fontSize:13,fontFamily:'Gilroy-Medium',
-        color:'#8A8A8A',marginTop:4
+    ivcTxt: {
+        fontSize: 13, fontFamily: 'Gilroy-Medium',
+        color: '#8A8A8A', marginTop: 4
     },
-    statusTxt:{
-        fontSize:11,fontFamily:'Gilroy-Medium',
-        marginLeft:8,paddingVertical:2,paddingHorizontal:6,
-        borderRadius:8
+    statusTxt: {
+        fontSize: 11, fontFamily: 'Gilroy-Medium',
+        marginLeft: 8, paddingVertical: 2, paddingHorizontal: 6,
+        borderRadius: 8
     },
-    filterBox:{
-        borderWidth:1,borderColor:'#E2E2E2',
-        borderRadius:8,paddingVertical:5,
-        paddingHorizontal:14
-    }
+    filterBox: {
+        borderWidth: 1, borderColor: '#E2E2E2',
+        borderRadius: 10, paddingVertical: 4,
+        paddingHorizontal: 14, flexDirection: 'row',
+        alignItems: 'center'
+    },
+    stickyFilterRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingTop: 10,
+        paddingBottom: 8,
+        backgroundColor: '#FFFFFF', // solid so rows don't show through while pinned
+    },
+    emptyContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 20,
+        marginTop: 40,
+    },
+    emptyIcon: {
+        width: 200,
+        height: 100,
+    },
+    emptyTitle: {
+        marginTop: 4,
+        fontSize: 18,
+        color: '#111827',
+        fontFamily: 'Gilroy-Bold',
+    },
+    emptySubTitle: {
+        marginTop: 6,
+        fontSize: 14,
+        color: '#6B7280',
+        textAlign: 'center',
+        fontFamily: 'Gilroy-Medium',
+    },
+    emptyResetBtn: {
+        marginTop: 14,
+        paddingHorizontal: 18,
+        paddingVertical: 8,
+        borderRadius: 10,
+        backgroundColor: '#EEF2FF',
+    },
+    emptyResetText: {
+        color: '#1D4ED8',
+        fontSize: 14,
+        fontFamily: 'Gilroy-Semibold',
+    },
+    sheetOverlay: {
+    position: "absolute",
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-end",
+    zIndex: 9999,
+  },
+  bottomSheet: {
+    backgroundColor: "#fff",
+    padding: 20,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+  },
+
+  transactionSheet: {
+    backgroundColor: "#fff",
+    padding: 20,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    paddingBottom: 30,
+    minHeight: 400,
+  },
+  exportWrapper: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 3,
+    paddingBottom: 45, // 🔥 Android navigation bar safe
+    backgroundColor: "#fff",
+  },
+
+  exportBtn: {
+    backgroundColor: "#1D4ED8",
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+
+
+
+  exportText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 15,
+  },
+
 
 })

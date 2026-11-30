@@ -135,13 +135,16 @@ export default function BillsDesign({ route }) {
     (state) => state.routes[state.index]?.name
   );
 
-  const { BillDetails, loading, GetAllBillDetails, setBillDetails,
+  const { BillDetails, loading: contextLoading, GetAllBillDetails, setBillDetails,
     RecordPayment, GetInitializeRefundDetails, CreateRefund, refundError
     , GetRecurringBills, recurringBills, BillPdfdetails, getBillsPdfDetails, getReceiptPdfDetails, downloadReceipt, DeleteReceipt,
     downloadBill, shareBillOnWhatsapp, shareReceiptOnWhatsapp, GetReceiptsList, receiptsList, MarkBillAsUnpaid,
     GetAdvanceCreditDetails, advanceCreditDetails, GetInitializeAdvanceRedeem, ReceiptFilter,
     GetInitializeRecordPaymentDetails, GetInitializeDiscountDetails, GetAdvanceBookingBills, GetRecurringInvoicesForReview,
-    availablerecurringInvoices, onlyBillList, deleteInvoice } = useContext(BillContext)
+    availablerecurringInvoices, onlyBillList, deleteInvoice, lastBillFilters } = useContext(BillContext)
+  // Main (centre) loader for first load / filter / reset. Load-more uses `refreshing` (bottom loader).
+  const [billsListLoading, setBillsListLoading] = useState(false)
+  const loading = contextLoading || billsListLoading;
 
   const { activeHostelId } = useContext(CommonContexts);
   const { bankList, getBankListByHostel } = useContext(BankingContext)
@@ -390,6 +393,36 @@ export default function BillsDesign({ route }) {
   const [refreshing, setRefreshing] = useState(false)
   const onEndReachedCalledDuringMomentum = useRef(true);
   const isFetchingBills = useRef(false);
+  const BILLS_PAGE_SIZE = 10;
+  const billsRequestId = useRef(0);
+  const emptyPageAtCount = useRef(-1); // stop retrying when a page came back empty
+
+  // Paging is derived from what is actually loaded (works no matter which screen
+  // fetched page 1, and even if the server uses its own page size).
+  const billsSummary = BillDetails?.paginationSummary || {};
+  const billsPageSize = Number(billsSummary.pageSize) || BILLS_PAGE_SIZE;
+  const billsTotalItems = billsSummary.totalItems;
+  const loadedBillsCount = onlyBillList?.length || 0;
+  const canLoadMoreBills =
+    loadedBillsCount > 0 &&
+    emptyPageAtCount.current !== loadedBillsCount &&
+    (billsTotalItems != null ? loadedBillsCount < billsTotalItems : loadedBillsCount % billsPageSize === 0);
+
+  // Always (re)load the invoice list from page 1 (10 rows) with the given filters.
+  // Shows the main centre loader unless showLoader is false (e.g. while typing a search).
+  const loadFirstBillsPage = async (filters = {}, { showLoader = true } = {}) => {
+    const { page, size, ...rest } = filters || {};
+    const requestId = ++billsRequestId.current;
+    emptyPageAtCount.current = -1;
+    setBillsPage(1);
+    setHasMoreBills(true);
+    if (showLoader) setBillsListLoading(true);
+    try {
+      return await GetAllBillDetails(activeHostelId, { ...rest, page: 1, size: BILLS_PAGE_SIZE });
+    } finally {
+      if (requestId === billsRequestId.current) setBillsListLoading(false);
+    }
+  };
 
 
   const isSettlementBill =
@@ -472,11 +505,7 @@ export default function BillsDesign({ route }) {
       activeHostelId &&
       canReadInvoice
     ) {
-      const filters = {
-        page: 1,
-        size: 30
-      }
-      GetAllBillDetails(activeHostelId, filters);
+      loadFirstBillsPage();
     } else if (!activeHostelId || !canReadInvoice) {
       setBillDetails([]);
     }
@@ -1837,7 +1866,7 @@ export default function BillsDesign({ route }) {
       });
 
       if (res.success) {
-        await GetAllBillDetails(activeHostelId);
+        await loadFirstBillsPage();
         setShowBillDetails(false)
         setShowRecordPayment(false);
 
@@ -1898,7 +1927,7 @@ export default function BillsDesign({ route }) {
         search: text || "",
       };
 
-      GetAllBillDetails(activeHostelId, filters);
+      loadFirstBillsPage(filters, { showLoader: false });
     }, 10);
 
   };
@@ -2062,7 +2091,7 @@ export default function BillsDesign({ route }) {
       return;
     }
 
-    await GetAllBillDetails(activeHostelId, filters);
+    await loadFirstBillsPage(filters);
 
     setAppliedFilters(filters);
 
@@ -2086,7 +2115,7 @@ export default function BillsDesign({ route }) {
       createdBy: selectedCreatedBy,
     };
 
-    await GetAllBillDetails(activeHostelId, filters);
+    await loadFirstBillsPage(filters);
 
     setAppliedFilters(filters);
   };
@@ -2126,8 +2155,9 @@ export default function BillsDesign({ route }) {
 
     setAppliedFilters(null);
     setFilterError("");
+    setSearchText("");
 
-    await GetAllBillDetails(activeHostelId);
+    await loadFirstBillsPage();
   };
 
   const handleReceiptResetFilters = async () => {
@@ -2952,7 +2982,7 @@ export default function BillsDesign({ route }) {
         setShowBillDetails(false);
         setShowRefundPayment(false);
 
-        await GetAllBillDetails(activeHostelId);
+        await loadFirstBillsPage();
 
         resetRefundForm();
 
@@ -3115,7 +3145,7 @@ export default function BillsDesign({ route }) {
     setActiveTab(tab)
 
     if (tab === "Invoices") {
-      GetAllBillDetails(activeHostelId)
+      loadFirstBillsPage()
     }
     if (tab === "Receipt") {
       // GetAllBillDetails(activeHostelId)
@@ -3309,43 +3339,32 @@ export default function BillsDesign({ route }) {
       return;
     }
 
-    if (!isRefresh && !hasMoreBills) {
+    if (!isRefresh && !canLoadMoreBills) {
       return;
     }
 
+    // Next page = rows already loaded / server page size (+1). Overlap is de-duplicated in context.
+    const requestPage = isRefresh ? 1 : Math.floor(loadedBillsCount / billsPageSize) + 1;
+    const requestId = billsRequestId.current;
+    const countBefore = loadedBillsCount;
 
     isFetchingBills.current = true;
 
-    const requestPage = isRefresh ? 1 : page;
-
     const filters = {
-      startDate: fromDate ? dayjs(fromDate).format("DD/MM/YYYY") : null,
-      endDate: toDate ? dayjs(toDate).format("DD/MM/YYYY") : null,
-      paymentStatus: billStatus,
-      type,
-      modes: mode,
-      createdBy,
+      ...(lastBillFilters?.current || {}),
       page: requestPage,
-      size: 30,
+      size: billsPageSize,
     };
 
     try {
       setRefreshing(true)
       const res = await GetAllBillDetails(activeHostelId, filters);
-
-      if (res?.success) {
-        const pagination = res?.data?.paginationSummary;
-        const currentPage = pagination?.currentPage ?? requestPage;
-        const totalPages = pagination?.totalPages;
-        const newBillsList = res?.data?.listInvoices ?? [];
-
-        setBillsPage(currentPage);
-
-        setHasMoreBills(
-          totalPages != null
-            ? currentPage < totalPages
-            : newBillsList.length === 30
-        );
+      if (requestId === billsRequestId.current) {
+        const newRows = res?.data?.listInvoices ?? [];
+        if (res?.success && newRows.length === 0) {
+          emptyPageAtCount.current = countBefore;
+        }
+        setBillsPage(requestPage);
       }
     } catch (error) {
       console.log("Bill pagination error:", error);
@@ -3505,9 +3524,7 @@ export default function BillsDesign({ route }) {
                     }
                     else {
                       if (filtered.trim() === "") {
-                        GetAllBillDetails(activeHostelId);
-                        setBillsPage(1)
-                        setHasMoreBills(true)
+                        loadFirstBillsPage();
                         // GetAllBillDetails(activeHostelId)
                       } else {
                         handleSearch(filtered)
@@ -3568,7 +3585,7 @@ export default function BillsDesign({ route }) {
                   <ScrollView horizontal persistentScrollbar={false} showsHorizontalScrollIndicator={false}
                     style={{ flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 16, paddingRight: 12 }}>
                     <>
-                      {BillDetails?.listInvoices?.length > 0 && (
+                      {onlyBillList?.length > 0 && (
                         <View style={styles.filterRow}>
 
                           <TouchableOpacity
@@ -3768,7 +3785,7 @@ export default function BillsDesign({ route }) {
                        </ScrollView>
                   )} */}
 
-                  {!loading && BillDetails?.listInvoices?.length > 0 && (
+                  {!loading && onlyBillList?.length > 0 && (
                     <FlatList
                       data={onlyBillList}
                       showsVerticalScrollIndicator={false}
@@ -3780,10 +3797,10 @@ export default function BillsDesign({ route }) {
                       onEndReached={() => {
                         if (
                           !isFetchingBills.current &&
-                          hasMoreBills &&
+                          canLoadMoreBills &&
                           !refreshing
                         ) {
-                          onEndReachedBillList(billsPage + 1);
+                          onEndReachedBillList();
                         }
                       }}
 
@@ -3855,11 +3872,7 @@ export default function BillsDesign({ route }) {
 
                               {(appliedFilters?.createdBy.length > 0 || appliedFilters?.modes.length > 0 || appliedFilters?.paymentStatus?.length > 0 ||
                                 appliedFilters?.type.length > 0 || appliedFilters?.endDate != null || appliedFilters?.startDate != null) &&
-                                <TouchableOpacity onPress={() => {
-                                  setBillsPage(1)
-                                  setHasMoreBills(true)
-                                  handleResetFilters
-                                }}>
+                                <TouchableOpacity onPress={handleResetFilters}>
                                   <Text style={styles.resetTextSmall}>
                                     Reset
                                   </Text>
@@ -4357,9 +4370,7 @@ export default function BillsDesign({ route }) {
                   {(
                     !loading &&
                     (
-                      Array.isArray(BillDetails)
-                        ? BillDetails?.length === 0
-                        : BillDetails?.listInvoices?.length === 0
+                      (onlyBillList?.length ?? 0) === 0
                     ) &&
                     <View style={styles.centerContainer}>
                       <Image source={EmptyFloor} style={styles.image} />
@@ -4397,7 +4408,7 @@ export default function BillsDesign({ route }) {
                 </>
               )}
 
-              {!loading && BillDetails?.listInvoices?.length > 0 && (
+              {!loading && onlyBillList?.length > 0 && (
                 <>
                   <TouchableOpacity
                     style={[styles.FilterButton, !canReadInvoice && { opacity: 0.4 }]}
@@ -4597,11 +4608,13 @@ export default function BillsDesign({ route }) {
 
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <TouchableOpacity
-                          onPress={() =>
+                          onPress={() =>{
+                            setShowBillDetails(false)
                             navigation.navigate("CustomerOverviewScreen", {
                               customerId: selectedBill?.customerId,
                               customer: selectedBill,
                             })
+                          }
                           }
                         >
                           <Text style={styles.userName}>{selectedBill?.fullName || "--"}</Text>
