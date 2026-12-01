@@ -47,7 +47,7 @@ export default function AddComplaint() {
 
   const { activeHostelId } = useContext(CommonContexts);
 
-  const { retainerCustomerList } = useContext(CustomerContext)
+  const { retainerCustomerList, getCustomerDetails } = useContext(CustomerContext)
 
   console.log("complainttype", complaintTypes);
 
@@ -101,6 +101,7 @@ export default function AddComplaint() {
   const descriptionRef = useRef(null);
 
   const isSubmittingRef = useRef(false);
+  const customerSelectionRef = useRef(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const scrollToField = (ref) => {
@@ -503,7 +504,7 @@ const customerDropdownOptions = [
 
 
 
-  const onSelectCustomer = (selectedValue) => {
+  const onSelectCustomer = async (selectedValue) => {
     // Handle both object and ID responses
     const customerId =
       typeof selectedValue === "object"
@@ -522,6 +523,7 @@ const customerDropdownOptions = [
       return;
     }
 
+    const selectionId = ++customerSelectionRef.current;
     setSelectedCustomer(selectedItem);
     setCustomer(selectedItem?.fullName);
     setUserErrmsg("");
@@ -529,6 +531,27 @@ const customerDropdownOptions = [
     // Reset complaint date when tenant changes
     setComplaintDate(null);
     setDateErrmsg("");
+
+    const response = await getCustomerDetails(customerId).catch(() => null);
+    if (selectionId !== customerSelectionRef.current) return;
+
+    const allocation = response?.success ? response.data?.hostelInfo : null;
+    const resolveAllocation = (key) => {
+      const value = selectedItem[key];
+      return value != null && String(value).trim() !== ""
+        ? value
+        : allocation?.[key] ?? selectedItem.hostelInfo?.[key] ?? value;
+    };
+
+    setSelectedCustomer(current => current === selectedItem ? {
+      ...current,
+      floorName: resolveAllocation("floorName"),
+      floorId: resolveAllocation("floorId"),
+      roomName: resolveAllocation("roomName"),
+      roomId: resolveAllocation("roomId"),
+      bedName: resolveAllocation("bedName"),
+      bedId: resolveAllocation("bedId"),
+    } : current);
   };
 
 
