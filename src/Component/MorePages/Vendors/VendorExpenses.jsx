@@ -16,6 +16,8 @@ import { ExpensesContext } from "../../../Context/ExpensesContext";
 import Loader from "../../../Component/Loader/Loader"
 import SuccessModal from "../../../ToastFile/ToastPage";
 import EmptyState from "../../../Assets/Images/Empty_state.png"
+import SearchIcon from "../../../Assets/Images/SearchIcon.png";
+import InputComponent from "../InputComponent";
 
 const DATA = [
   {
@@ -128,6 +130,47 @@ export default function VendorExpenses({ vendor,
 
   const id = vendorId ?? vendor?.id;
   const endReachedDuringMomentum = useRef(true);
+
+  // Search by title -> sent as `search` to getVendorExpenses (backend search).
+  // Page 1 stores filters + search in the context, so load-more keeps using them.
+  const [searchText, setSearchText] = useState("");
+  const searchTimer = useRef(null);
+  const isFirstFiltersRun = useRef(true);
+
+  const fetchFirstPage = (text = searchText) => {
+    if (!id) return;
+    endReachedDuringMomentum.current = true;
+    const search = text.trim();
+    getVendorExpenses(id, search ? { ...filters, search } : filters, 1);
+  };
+
+  const handleSearchChange = (text) => {
+    setSearchText(text);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    // small debounce so we don't call the API on every key press
+    searchTimer.current = setTimeout(() => fetchFirstPage(text), 400);
+  };
+
+  const clearSearch = () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    setSearchText("");
+    fetchFirstPage("");
+  };
+
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
+
+  // Filter Apply / Reset in VendorDetails reload page 1 without the search text;
+  // reload once more with it so the list matches both.
+  useEffect(() => {
+    if (isFirstFiltersRun.current) {
+      isFirstFiltersRun.current = false;
+      return;
+    }
+    if (searchText.trim()) fetchFirstPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
  
       const { expensesList, GetExpenseList, IntializeexpensesList, GetInitializeExpense,
           DeleteExpense
@@ -149,8 +192,10 @@ export default function VendorExpenses({ vendor,
   useEffect(() => {
     if (id) {
       endReachedDuringMomentum.current = true;
-      getVendorExpenses(id, filters, 1);
+      const search = searchText.trim();
+      getVendorExpenses(id, search ? { ...filters, search } : filters, 1);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   const handleLoadMore = () => {
@@ -298,12 +343,29 @@ export default function VendorExpenses({ vendor,
 
       <View style={styles.container}>
 
-        <TouchableOpacity
-          style={styles.addExpenseBtn}
-          onPress={handleAddExpenses}
-        >
-          <Text style={styles.addExpenseText}>+ Add Expense</Text>
-        </TouchableOpacity>
+        <View style={styles.topRow}>
+          <InputComponent
+            value={searchText}
+            onChangeText={handleSearchChange}
+            placeholder="Search by title"
+            flex={1}
+            inputHeight={40}
+            containerStyle={styles.searchWrapper}
+            style={styles.searchBox}
+            returnKeyType="search"
+            autoCorrect={false}
+            leftIcon={<Image source={SearchIcon} style={styles.searchIcon} />}
+            rightIcon={searchText ? <Text style={styles.clearText}>✕</Text> : null}
+            onRightIconPress={searchText ? clearSearch : undefined}
+          />
+
+          <TouchableOpacity
+            style={styles.addExpenseBtn}
+            onPress={handleAddExpenses}
+          >
+            <Text style={styles.addExpenseText}>+ Add Expense</Text>
+          </TouchableOpacity>
+        </View>
 
         <FlatList
           data={vendorExpenses?.expenses || []}
@@ -313,6 +375,7 @@ export default function VendorExpenses({ vendor,
           contentContainerStyle={styles.listContainer}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.3}
+          keyboardShouldPersistTaps="handled"
           onMomentumScrollBegin={() => {
             endReachedDuringMomentum.current = false;
           }}
@@ -331,7 +394,9 @@ export default function VendorExpenses({ vendor,
               />
               <Text style={styles.emptyTitle}>No Expenses</Text>
               <Text style={styles.emptySubTitle}>
-                No Expenses have been added yet.
+                {searchText.trim()
+                  ? `No expenses match "${searchText.trim()}".`
+                  : "No Expenses have been added yet."}
               </Text>
             </View>
           }
@@ -350,16 +415,35 @@ const styles = StyleSheet.create({
   },
 
   listContainer: {
-    paddingTop: 60, // button overlap avoid
     paddingBottom: 120,
   },
 
-  addExpenseBtn: {
-    position: "absolute",
-    top: 10,
-    right: 20,
-    zIndex: 100,
+  // Search + Add Expense on one row
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  searchWrapper: {
+    marginRight: 10,
+  },
+  searchBox: {
+    marginBottom: 0,
+    borderRadius: 10,
+  },
+  searchIcon: {
+    width: 18,
+    height: 18,
+    tintColor: "#9CA3AF",
+  },
+  clearText: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
 
+  addExpenseBtn: {
     backgroundColor: "#2F54EB",
     borderRadius: 10,
     paddingHorizontal: 14,
