@@ -1323,6 +1323,7 @@ export const SettingProvider = ({ children }) => {
         isPaginated: filters.isPaginated ?? false,
         page: filters.page,
         size: filters.size,
+        tableColumns: filters.tableColumns?.length ? filters.tableColumns : undefined,
       };
 
       const cleanBody = Object.fromEntries(
@@ -1333,6 +1334,9 @@ export const SettingProvider = ({ children }) => {
         `/v2/reports/download/invoice/consolidated/${hostelId}`,
         cleanBody
       );
+
+      console.log("CONSOLIDATED PDF REQUEST →", JSON.stringify(cleanBody));
+      console.log("CONSOLIDATED PDF RESPONSE →", res?.status, JSON.stringify(res?.data));
 
       if (res?.status === 200) {
         const d = res.data;
