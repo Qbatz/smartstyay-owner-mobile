@@ -57,7 +57,7 @@ export default function AddTenantNewform({ navigation, route }) {
 
     const { AddTenantDraft, UpdateTenantDraft, TenantCheckIn, SearchCustomer,
         handleGetDraftDetails, resetDraftDetails, draftDetails,
-        getCustomersByHostel, getBedsByHostelAndDate, UpdateAdditionalDraftDetails } = useCustomer();
+        getCustomersByHostel, getBedsByHostelAndDate, UpdateAdditionalDraftDetails, bookCustomer } = useCustomer();
     const { activeHostelId } = useContext(CommonContexts);
     const { getAllFloorsByHostel, getAllRoomsByFloor, getAllBedsByRoom } = useFloor();
 
