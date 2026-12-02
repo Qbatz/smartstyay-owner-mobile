@@ -12,7 +12,7 @@ import Loader from "../../Loader/Loader";
 import FilterIcon from "../../../Assets/Images/filter.png";
 import EmptyState from "../../../Assets/Images/Empty_state.png";
 import dayjs from "dayjs";
-import ConsolidatedFilterSheet, { EMPTY_CONSOLIDATED_FILTERS } from "./ConsolidatedFilterSheet";
+import ConsolidatedFilterSheet, { EMPTY_CONSOLIDATED_FILTERS, periodValue, periodLabel, rangeForPeriod } from "./ConsolidatedFilterSheet";
 import ConsolidatedTenantSheet from "./ConsolidatedTenantSheet";
 import { PGContext } from "../../../Context/PGContext";
 import { useNavigation } from "@react-navigation/native";
@@ -22,12 +22,21 @@ import { useNavigation } from "@react-navigation/native";
 
 const { width } = Dimensions.get("window");
 // const CARD_WIDTH = width * 0.44
-const ConsolidatedViewInvoice = ({ }) => {
+// headerPeriod: period picked from InvoiceRegister's header "Select Month".
+// onPeriodChange: tells the header when the period changes here (Filter by sheet / reset).
+const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
 
 
     const { getParticularHostelDetails, PGDetails } = useContext(PGContext);
     const { activeHostelId, } = useContext(CommonContexts);
     const { consolidatedInvoiceList, consolidateInvoice } = UseSetting()
+
+    // Label + From/To for a period value, same as picking the chip in the Filter by sheet
+    const periodWithRange = (value) => {
+        if (!value) return { period: null, startDate: null, endDate: null }
+        const item = (consolidateInvoice?.filters?.period || []).find(p => periodValue(p) === value)
+        return { period: value, ...rangeForPeriod(item ? periodLabel(item) : value) }
+    }
     const [statusSheetOpen, setStatusSheetOpen] = useState(false)
     const [tempStatus, setTempStatus] = useState([])
     const [tempFloor, setTempFloor] = useState([])
@@ -36,10 +45,11 @@ const ConsolidatedViewInvoice = ({ }) => {
     const [showCommonFilter, setShowCommonFilter] = useState(false)
     // { bed, roomName, floorName } of the tapped tenant — opens the details sheet.
     const [selectedTenant, setSelectedTenant] = useState(null)
-    const [appliedCommon, setAppliedCommon] = useState({
-        search: "", startDate: null, endDate: null, period: null, includeFullyPaid: false,
-
-    })
+    const [appliedCommon, setAppliedCommon] = useState(() => ({
+        search: "", includeFullyPaid: false,
+        // Tab re-mounts this view — start with the header's period if one is selected
+        ...periodWithRange(headerPeriod),
+    }))
 
 
 
@@ -68,8 +78,21 @@ const ConsolidatedViewInvoice = ({ }) => {
     }
 
     useEffect(() => {
-        fetchConsolidatedReports()
+        // Header month already selected (e.g. switched back to this tab) -> load with it
+        if (headerPeriod) {
+            applyTopFilter()
+        } else {
+            fetchConsolidatedReports()
+        }
     }, [])
+
+    // Header "Select Month" changed -> apply it like the Filter by sheet's period chip
+    useEffect(() => {
+        if ((headerPeriod || null) === (appliedCommon.period || null)) return
+        const next = periodWithRange(headerPeriod)
+        setAppliedCommon(prev => ({ ...prev, ...next }))
+        applyTopFilter(next)
+    }, [headerPeriod])
 
     // useEffect(()=>{
     //     if(showFloorFilter){
@@ -183,6 +206,7 @@ const ConsolidatedViewInvoice = ({ }) => {
         setTempFloor([])
         setAppliedCommon(common)
         setShowCommonFilter(false)
+        onPeriodChange?.(null)
         await fetchConsolidatedReports()
     }
 
@@ -498,6 +522,7 @@ const ConsolidatedViewInvoice = ({ }) => {
                         setTempFloor(floorIds)
                         setAppliedCommon(common)
                         setShowCommonFilter(false)
+                        onPeriodChange?.(common.period || null)
                         await applyTopFilter({ ...common, paymentStatus, floorIds })
                     }}
                     onResetAll={resetAllFilters}

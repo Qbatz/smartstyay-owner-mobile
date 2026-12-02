@@ -32,6 +32,7 @@ import ReportsAllFilterBottomSheet from "./ReportsAllFilterBottomSheet"
 import dayjs from "dayjs";
 import FilterIcon from "../../../Assets/Images/filter.png";
 import ConsolidatedViewInvoice from "../../MorePages/Reports/ConsolidatedViewInvoice"
+import { periodValue, periodLabel } from "./ConsolidatedFilterSheet";
 
 
 
@@ -114,7 +115,7 @@ const SummaryCard = ({
 
 const InvoiceRegister = ({ navigation }) => {
   const { CommonModule } = NativeModules;
-  const { loading, Reportsdetails, GetInvoiceReports, invoiceReports, downloadInvoiceReport } = UseSetting();
+  const { loading, Reportsdetails, GetInvoiceReports, invoiceReports, downloadInvoiceReport, consolidateInvoice } = UseSetting();
   const { activeHostelId } = useContext(CommonContexts);
   const { getParticularHostelDetails, PGDetails } = useContext(PGContext);
 
@@ -131,6 +132,10 @@ const InvoiceRegister = ({ navigation }) => {
   const [monthSheetOpen, setMonthSheetOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState("");
   const [tempMonth, setTempMonth] = useState("");
+  // Header "Select Month" for the Consolidated tab (request body: period)
+  const [consolidatedMonthSheetOpen, setConsolidatedMonthSheetOpen] = useState(false);
+  const [consolidatedMonth, setConsolidatedMonth] = useState(null);
+  const [tempConsolidatedMonth, setTempConsolidatedMonth] = useState(null);
   const [allFilterSheet, setAllFilterSheet] = useState(false)
 
   const [selectedBillStatus, setSelectedBillStatus] = useState([])
@@ -230,6 +235,16 @@ const InvoiceRegister = ({ navigation }) => {
       label: item,
       value: item,
     })) || [];
+
+  // Consolidated response -> filters.period
+  const consolidatedMonthOptions =
+    consolidateInvoice?.filters?.period?.map((item) => ({
+      label: periodLabel(item),
+      value: periodValue(item),
+    })) || [];
+
+  const consolidatedMonthLabel =
+    consolidatedMonthOptions.find((o) => o.value === consolidatedMonth)?.label || consolidatedMonth;
 
   const openSheet = () => {
     setStatusSheetOpen(true);
@@ -725,12 +740,21 @@ const InvoiceRegister = ({ navigation }) => {
             <TouchableOpacity
               style={styles.monthBtn}
               onPress={() => {
+                if (activeTab === "Consolidated") {
+                  setTempConsolidatedMonth(consolidatedMonth);
+                  setConsolidatedMonthSheetOpen(true);
+                  return;
+                }
                 setTempMonth(selectedMonth);
                 setMonthSheetOpen(true);
               }}
             >
               <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <Text style={styles.monthText}>  {selectedMonth || "Select Month"}</Text>
+                <Text style={styles.monthText}>  {
+                  activeTab === "Consolidated"
+                    ? (consolidatedMonthLabel || "Select Month")
+                    : (selectedMonth || "Select Month")
+                }</Text>
                 <Image
                   source={DownArrow}
                   style={{ width: 14, height: 14, marginLeft: 5 }}
@@ -782,7 +806,10 @@ const InvoiceRegister = ({ navigation }) => {
           {activeTab === "Consolidated" && (
             // TODO: Consolidated view
             // <View style={{ flex: 1 }} />
-            <ConsolidatedViewInvoice/>
+            <ConsolidatedViewInvoice
+              headerPeriod={consolidatedMonth}
+              onPeriodChange={setConsolidatedMonth}
+            />
           )}
 
           {activeTab === "List View" && (
@@ -1093,6 +1120,29 @@ const InvoiceRegister = ({ navigation }) => {
         }}
 
         onClose={() => setMonthSheetOpen(false)}
+      />
+
+      {/* Consolidated tab — same header month filter, sent as `period` */}
+      <FilterBottomSheet
+        visible={consolidatedMonthSheetOpen}
+        title="Select Month"
+        options={consolidatedMonthOptions}
+        selectedValues={tempConsolidatedMonth ? [tempConsolidatedMonth] : []}
+        setSelectedValues={(val) => setTempConsolidatedMonth(val[0] ?? null)}
+        isSingleSelect={true}
+
+        onReset={() => {
+          setTempConsolidatedMonth(null);
+          setConsolidatedMonth(null);
+          setConsolidatedMonthSheetOpen(false);
+        }}
+
+        onApply={() => {
+          setConsolidatedMonth(tempConsolidatedMonth || null);
+          setConsolidatedMonthSheetOpen(false);
+        }}
+
+        onClose={() => setConsolidatedMonthSheetOpen(false)}
       />
 
 
