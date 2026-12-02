@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { Animated, Dimensions, FlatList, Image, PanResponder, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
+import { Animated, Dimensions, FlatList, Image, PanResponder, ScrollView, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native";
 import { useHasPermission } from "../../../Utils/useHasPermission";
 import { UseSetting } from "../../../Context/SettingContext";
 import { CommonContexts } from "../../../Context/CommonContext";
@@ -40,6 +40,9 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
     const [statusSheetOpen, setStatusSheetOpen] = useState(false)
     const [tempStatus, setTempStatus] = useState([])
     const [tempFloor, setTempFloor] = useState([])
+    // What is actually applied (temp* is only the sheet's working selection)
+    const [appliedStatus, setAppliedStatus] = useState([])
+    const [appliedFloor, setAppliedFloor] = useState([])
     const [showFloorFilter, setShowFloorFilter] = useState(false)
     const [loading, setLoading] = useState(false)
     const [showCommonFilter, setShowCommonFilter] = useState(false)
@@ -151,6 +154,15 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
 
     console.log(tempFloor)
 
+    // Labels of the applied Status / Floor values — shown as chips under the filter row
+    const appliedStatusLabels = (appliedStatus || []).map(v =>
+        statusOptions?.find(o => o.value === v)?.label ?? v
+    )
+    const appliedFloorLabels = (appliedFloor || []).map(v =>
+        floorOptions?.find(o => o.value === v)?.label ?? v
+    )
+    const hasTopFilters = appliedStatus.length > 0 || appliedFloor.length > 0
+
     const applyTopFilter = async (overrides = {}) => {
         console.log("jillana")
         setLoading(true)
@@ -158,8 +170,8 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
             const common = { ...appliedCommon, ...overrides }
 
             const filters = {
-                floorIds: overrides.floorIds ?? tempFloor ?? [],
-                paymentStatus: overrides.paymentStatus ?? tempStatus ?? [],
+                floorIds: overrides.floorIds ?? appliedFloor ?? [],
+                paymentStatus: overrides.paymentStatus ?? appliedStatus ?? [],
                 search: common.search?.trim() || undefined,
                 startDate: common.startDate ? dayjs(common.startDate).format("DD-MM-YYYY") : undefined,
                 endDate: common.endDate ? dayjs(common.endDate).format("DD-MM-YYYY") : undefined,
@@ -192,8 +204,8 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
     const listData = [{ __type: "summary" }, { __type: "filters" }, ...visibleFloors]
 
     const hasActiveFilters =
-        (tempStatus?.length || 0) > 0 ||
-        (tempFloor?.length || 0) > 0 ||
+        (appliedStatus?.length || 0) > 0 ||
+        (appliedFloor?.length || 0) > 0 ||
         !!appliedCommon.search ||
         !!appliedCommon.startDate ||
         !!appliedCommon.endDate ||
@@ -204,10 +216,21 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
         const { paymentStatus, floorIds, ...common } = EMPTY_CONSOLIDATED_FILTERS
         setTempStatus([])
         setTempFloor([])
+        setAppliedStatus([])
+        setAppliedFloor([])
         setAppliedCommon(common)
         setShowCommonFilter(false)
         onPeriodChange?.(null)
         await fetchConsolidatedReports()
+    }
+
+    // Reset button under the chips — clears Status + Floor, keeps other filters
+    const resetTopFilters = async () => {
+        setTempStatus([])
+        setTempFloor([])
+        setAppliedStatus([])
+        setAppliedFloor([])
+        await applyTopFilter({ paymentStatus: [], floorIds: [] })
     }
 
     return (
@@ -287,20 +310,29 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                         );
 
                         if (rooms.item?.__type === "filters") return (
+                            <View style={styles.stickyFilterWrap}>
                             <View style={styles.stickyFilterRow}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', }}>
-                                    <TouchableOpacity style={styles.filterBox}
-                                        onPress={() => setStatusSheetOpen(true)}>
-                                        <Text>Status</Text>
+                                    <TouchableOpacity
+                                        style={[styles.filterBox, appliedStatus.length > 0 && styles.filterBoxActive]}
+                                        onPress={() => {
+                                            setTempStatus(appliedStatus)
+                                            setStatusSheetOpen(true)
+                                        }}>
+                                        <Text style={appliedStatus.length > 0 && styles.filterBoxActiveText}>Status</Text>
                                         <Image
                                             source={DownArrow}
                                             style={{ width: 14, height: 14, marginLeft: 5 }}
                                         />
                                     </TouchableOpacity>
 
-                                    <TouchableOpacity style={[styles.filterBox, { marginLeft: 8 }]}
-                                        onPress={() => setShowFloorFilter(true)}>
-                                        <Text>Floor</Text>
+                                    <TouchableOpacity
+                                        style={[styles.filterBox, { marginLeft: 8 }, appliedFloor.length > 0 && styles.filterBoxActive]}
+                                        onPress={() => {
+                                            setTempFloor(appliedFloor)
+                                            setShowFloorFilter(true)
+                                        }}>
+                                        <Text style={appliedFloor.length > 0 && styles.filterBoxActiveText}>Floor</Text>
                                         <Image
                                             source={DownArrow}
                                             style={{ width: 14, height: 14, marginLeft: 5 }}
@@ -315,6 +347,39 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                                     onPress={() => setShowCommonFilter(true)}>
                                     <Image source={FilterIcon} style={{ width: 20, height: 20 }} />
                                 </TouchableOpacity>
+                            </View>
+
+                            {/* Applied Status / Floor filters */}
+                            {hasTopFilters && (
+                                <View style={styles.appliedRow}>
+                                    <ScrollView
+                                        horizontal
+                                        showsHorizontalScrollIndicator={false}
+                                        style={{ flex: 1 }}
+                                        contentContainerStyle={{ alignItems: 'center' }}
+                                    >
+                                        {appliedStatusLabels.length > 0 && (
+                                            <View style={styles.chip}>
+                                                <Text style={styles.chipText}>
+                                                    Status : {appliedStatusLabels.join(", ")}
+                                                </Text>
+                                            </View>
+                                        )}
+
+                                        {appliedFloorLabels.length > 0 && (
+                                            <View style={styles.chip}>
+                                                <Text style={styles.chipText}>
+                                                    Floor : {appliedFloorLabels.join(", ")}
+                                                </Text>
+                                            </View>
+                                        )}
+                                    </ScrollView>
+
+                                    <TouchableOpacity onPress={resetTopFilters} style={{ marginLeft: 8 }}>
+                                        <Text style={styles.resetTextSmall}>Reset</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
                             </View>
                         );
 
@@ -436,7 +501,9 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                         //   setTempStatus([]);
                         //   setBillStatus([]);
                         setStatusSheetOpen(false);
-                        setTempStatus(null)
+                        // setTempStatus(null)
+                        setTempStatus([])
+                        setAppliedStatus([])
                         //   setFromDate(null);
                         //   setToDate(null);
                         //   setBillStatus([]);
@@ -449,14 +516,17 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                         //   setBillsPage(1)
                         //   setHasMoreBills(true)
 
-                        await fetchConsolidatedReports();
+                        // await fetchConsolidatedReports();
+                        // Keep Floor + other filters, only clear Status
+                        await applyTopFilter({ paymentStatus: [] });
                     }}
 
                     onApply={async () => {
                         //   setBillStatus(tempStatus);
                         setStatusSheetOpen(false);
+                        setAppliedStatus(tempStatus || [])
 
-                        await applyTopFilter();
+                        await applyTopFilter({ paymentStatus: tempStatus || [] });
                     }}
 
                     onClose={() => setStatusSheetOpen(false)}
@@ -475,7 +545,11 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                         //   setTempStatus([]);
                         //   setBillStatus([]);
                         setShowFloorFilter(false);
-                        setTempFloor(null)
+                        // setTempFloor(null)
+                        setTempFloor([])
+                        setAppliedFloor([])
+                        // Keep Status + other filters, only clear Floor
+                        await applyTopFilter({ floorIds: [] });
                         //   setFromDate(null);
                         //   setToDate(null);
                         //   setBillStatus([]);
@@ -499,8 +573,9 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                     onApply={async () => {
                         //   setBillStatus(tempStatus);
                         setShowFloorFilter(false);
+                        setAppliedFloor(tempFloor || [])
 
-                        await applyTopFilter();
+                        await applyTopFilter({ floorIds: tempFloor || [] });
                     }}
 
                     onClose={() => setShowFloorFilter(false)}
@@ -513,13 +588,15 @@ const ConsolidatedViewInvoice = ({ headerPeriod = null, onPeriodChange }) => {
                     filterOptions={consolidateInvoice?.filters}
                     value={{
                         ...appliedCommon,
-                        paymentStatus: tempStatus || [],
-                        floorIds: tempFloor || [],
+                        paymentStatus: appliedStatus || [],
+                        floorIds: appliedFloor || [],
                     }}
                     onApply={async (next) => {
                         const { paymentStatus, floorIds, ...common } = next
                         setTempStatus(paymentStatus)
                         setTempFloor(floorIds)
+                        setAppliedStatus(paymentStatus || [])
+                        setAppliedFloor(floorIds || [])
                         setAppliedCommon(common)
                         setShowCommonFilter(false)
                         onPeriodChange?.(common.period || null)
@@ -656,6 +733,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14, flexDirection: 'row',
         alignItems: 'center'
     },
+    stickyFilterWrap: {
+        backgroundColor: '#FFFFFF', // solid so rows don't show through while pinned
+    },
     stickyFilterRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -664,6 +744,32 @@ const styles = StyleSheet.create({
         paddingBottom: 8,
         backgroundColor: '#FFFFFF', // solid so rows don't show through while pinned
     },
+    filterBoxActive: {
+        borderColor: '#1D4ED8',
+        backgroundColor: '#EEF4FF',
+    },
+    filterBoxActiveText: {
+        color: '#1D4ED8',
+        fontFamily: 'Gilroy-Semibold',
+    },
+    appliedRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingBottom: 8,
+    },
+    chip: {
+        backgroundColor: "#EEF4FF",
+        borderRadius: 18,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        marginRight: 8,
+    },
+    chipText: {
+        color: "#2D6CDF",
+        fontSize: 12,
+        fontFamily: "Gilroy-Semibold",
+    },
+    resetTextSmall: { color: "#2D6CDF", fontFamily: "Gilroy-Semibold" },
     emptyContainer: {
         alignItems: 'center',
         justifyContent: 'center',
