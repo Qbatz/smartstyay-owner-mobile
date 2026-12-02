@@ -522,13 +522,8 @@ export default function ConfirmReassignSheet({
                 setSelectedDate(selected);
                 setDateError("");
               }}
-              error={!!dateError}
+              error={dateError}
             />
-
-            {dateError ? (
-              <ErrorMessage message={dateError} type="error" />
-            ) : null}
-
 
             <View style={styles.rentHeaderRow}>
               <Text style={styles.sectionLabel}>New Rent Amount  <Text style={{ color: "red" }}>*</Text></Text>
