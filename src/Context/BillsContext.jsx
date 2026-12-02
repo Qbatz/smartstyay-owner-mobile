@@ -557,13 +557,17 @@ export default function BillsProvider({ children }) {
         // setReceiptsList(res?.data || []);
         // setOnlyReceiptList(prev => [...prev, ...res?.data?.listReceipts] || [])
         const responseData = res.data;
-        const newReceipts = responseData?.listReceipts || [];
-        const currentPage = responseData?.currentPage ?? page;
+        const newReceipts = Array.isArray(responseData?.listReceipts)
+          ? responseData.listReceipts
+          : [];
 
         setReceiptsList(responseData);
 
+        // Decide replace vs append from the page WE requested. On an empty
+        // filtered result the API can send currentPage 0/null, which used to
+        // fall into the append branch and keep the old list on screen.
         setOnlyReceiptList(prev =>
-          currentPage === 1
+          page === 1
             ? newReceipts
             : [...prev, ...newReceipts]
         );
@@ -575,6 +579,11 @@ export default function BillsProvider({ children }) {
         };
       }
 
+      // Non-200 for a fresh (page 1) filter = no results; clear the old list
+      if (page === 1) {
+        setOnlyReceiptList([]);
+      }
+
       return {
         success: false,
         message: "Failed to fetch receipts",
@@ -582,6 +591,12 @@ export default function BillsProvider({ children }) {
     } catch (error) {
       const msg = getErrorMessage(error);
       setErrorMsg(msg);
+
+      // Backend may answer an empty filter with 404: show the empty page,
+      // unless a newer filter request has already taken over.
+      if (page === 1 && requestId === receiptRequestIdRef.current) {
+        setOnlyReceiptList([]);
+      }
 
       return {
         success: false,
