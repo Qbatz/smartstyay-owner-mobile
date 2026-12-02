@@ -382,6 +382,111 @@ export default function ExpensesProvider({ children }) {
     }
   };
 
+  const DeleteExpenseCategory = async ({ hostelId, categoryId }) => {
+    if (!hostelId || !categoryId) {
+      return { success: false, message: "Invalid data" };
+    }
+
+    try {
+      setError(null);
+
+      const axios = getAxios();
+
+      const res = await axios.delete(
+        `/v2/expense/category/${hostelId}/${categoryId}`
+      );
+
+      if (res.status >= 200 && res.status < 300) {
+        // refresh category list
+        await fetchExpenses(hostelId);
+
+        return { success: true, statusCode: res.status };
+      }
+
+      return { success: false, message: "Failed to delete category" };
+    } catch (err) {
+      const status = err?.response?.status;
+
+      // e.g. category already used in expenses / no permission
+      if (status === 400 || status === 403) {
+        return {
+          success: false,
+          message:
+            err.response.data?.message ||
+            (typeof err.response.data === "string" ? err.response.data : "") ||
+            "Unable to delete this category",
+          statusCode: status,
+        };
+      }
+
+      const msg = getErrorMessage(err);
+      setError(msg);
+
+      return {
+        success: false,
+        message: typeof msg === "string" ? msg : "Failed to delete category",
+      };
+    }
+  };
+
+  const DeleteExpenseSubCategory = async ({ hostelId, categoryId, subCategoryId }) => {
+    if (!hostelId || !subCategoryId) {
+      return { success: false, message: "Invalid data" };
+    }
+
+    try {
+      setError(null);
+
+      const axios = getAxios();
+
+      const res = await axios.delete(
+        `/v2/expense/subCategory/${hostelId}/${subCategoryId}`
+      );
+
+      if (res.status >= 200 && res.status < 300) {
+        // remove from list (open sub category sheet updates immediately)
+        setExpenses((prev) =>
+          prev.map((exp) =>
+            String(exp.id) === String(categoryId)
+              ? {
+                ...exp,
+                subcategories: (exp.subcategories || []).filter(
+                  (s) => String(s.id) !== String(subCategoryId)
+                ),
+              }
+              : exp
+          )
+        );
+
+        return { success: true, statusCode: res.status };
+      }
+
+      return { success: false, message: "Failed to delete sub category" };
+    } catch (err) {
+      const status = err?.response?.status;
+
+      // e.g. sub category already used in expenses / no permission
+      if (status === 400 || status === 403) {
+        return {
+          success: false,
+          message:
+            err.response.data?.message ||
+            (typeof err.response.data === "string" ? err.response.data : "") ||
+            "Unable to delete this sub category",
+          statusCode: status,
+        };
+      }
+
+      const msg = getErrorMessage(err);
+      setError(msg);
+
+      return {
+        success: false,
+        message: typeof msg === "string" ? msg : "Failed to delete sub category",
+      };
+    }
+  };
+
   const UpdateExpenseSubCategory = async ({
     hostelId,
     subCategoryId,
@@ -635,6 +740,8 @@ export default function ExpensesProvider({ children }) {
         AddExpense,
         GetInitializeExpense,
         UpdateExpenseCategory,
+        DeleteExpenseCategory,
+        DeleteExpenseSubCategory,
         UpdateExpenseSubCategory,
         GetRoleBasedPermission,
         GetProfileDetails,

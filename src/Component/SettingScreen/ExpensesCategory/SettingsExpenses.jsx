@@ -13,6 +13,7 @@ import {
   Keyboard,
   Modal,
   ScrollView, BackHandler,
+  ActivityIndicator,
 } from "react-native";
 import { ExpensesContext } from "../../../Context/ExpensesContext";
 import { CommonContexts } from "../../../Context/CommonContext";
@@ -40,6 +41,8 @@ export default function ExpensesSettings({ navigation }) {
     addSubCategory,
     setExpenses, UpdateExpenseCategory,
     UpdateExpenseSubCategory,
+    DeleteExpenseCategory,
+    DeleteExpenseSubCategory,
   } = useContext(ExpensesContext);
 
   const {
@@ -93,6 +96,8 @@ export default function ExpensesSettings({ navigation }) {
 
   const [showDeleteExpenseConfirm, setShowDeleteExpenseConfirm] = useState(false);
   const [deleteExpenseId, setDeleteExpenseId] = useState(null);
+  const [deleteCategoryLoading, setDeleteCategoryLoading] = useState(false);
+  const [deleteSubLoading, setDeleteSubLoading] = useState(false);
 
   const [showDeleteSubConfirm, setShowDeleteSubConfirm] = useState(false);
   const [deleteSubId, setDeleteSubId] = useState(null);
@@ -500,10 +505,44 @@ export default function ExpensesSettings({ navigation }) {
     setShowDeleteExpenseConfirm(true);
   };
 
-  const deleteExpense = () => {
-    setExpenses((prev) => prev.filter((p) => p.id !== deleteExpenseId));
-    setShowDeleteExpenseConfirm(false);
-    setDeleteExpenseId(null);
+  // const deleteExpense = () => {
+  //   setExpenses((prev) => prev.filter((p) => p.id !== deleteExpenseId));
+  //   setShowDeleteExpenseConfirm(false);
+  //   setDeleteExpenseId(null);
+  // };
+
+  const deleteExpense = async () => {
+    if (!canDeleteExpense || !deleteExpenseId) return;
+
+    if (isApplyTriggeredRef.current) return
+    isApplyTriggeredRef.current = true
+    setDeleteCategoryLoading(true)
+
+    try {
+      const res = await DeleteExpenseCategory({
+        hostelId: activeHostelId,
+        categoryId: deleteExpenseId,
+      });
+
+      setShowDeleteExpenseConfirm(false);
+      setDeleteExpenseId(null);
+
+      if (!res.success) {
+        setModalMessage(res.message || "Failed to delete category");
+        setModalType("error");
+        setShowSuccessModal(true);
+        return;
+      }
+
+      setModalMessage("Expense category deleted successfully");
+      setModalType("success");
+      setShowSuccessModal(true);
+    }
+
+    finally {
+      isApplyTriggeredRef.current = false
+      setDeleteCategoryLoading(false)
+    }
   };
 
   const getSelectedExpense = () => expenses.find((e) => e.id === selectedExpenseId) || null;
@@ -607,19 +646,60 @@ export default function ExpensesSettings({ navigation }) {
     setShowDeleteSubConfirm(true);
   };
 
-  const deleteSub = () => {
+  // const deleteSub = () => {
+  //   if (!selectedExpenseId || !deleteSubId) {
+  //     setShowDeleteSubConfirm(false);
+  //     setDeleteSubId(null);
+  //     return;
+  //   }
+  //   setExpenses((prev) =>
+  //     prev.map((exp) =>
+  //       exp.id === selectedExpenseId ? { ...exp, subcategories: exp.subcategories.filter((s) => s.id !== deleteSubId) } : exp
+  //     )
+  //   );
+  //   setShowDeleteSubConfirm(false);
+  //   setDeleteSubId(null);
+  // };
+
+  const deleteSub = async () => {
+    if (!canDeleteExpense) return;
+
     if (!selectedExpenseId || !deleteSubId) {
       setShowDeleteSubConfirm(false);
       setDeleteSubId(null);
       return;
     }
-    setExpenses((prev) =>
-      prev.map((exp) =>
-        exp.id === selectedExpenseId ? { ...exp, subcategories: exp.subcategories.filter((s) => s.id !== deleteSubId) } : exp
-      )
-    );
-    setShowDeleteSubConfirm(false);
-    setDeleteSubId(null);
+
+    if (isApplyTriggeredRef.current) return
+    isApplyTriggeredRef.current = true
+    setDeleteSubLoading(true)
+
+    try {
+      const res = await DeleteExpenseSubCategory({
+        hostelId: activeHostelId,
+        categoryId: selectedExpenseId,
+        subCategoryId: deleteSubId,
+      });
+
+      setShowDeleteSubConfirm(false);
+      setDeleteSubId(null);
+
+      if (!res.success) {
+        setModalMessage(res.message || "Failed to delete sub category");
+        setModalType("error");
+        setShowSuccessModal(true);
+        return;
+      }
+
+      setModalMessage("Sub category deleted successfully");
+      setModalType("success");
+      setShowSuccessModal(true);
+    }
+
+    finally {
+      isApplyTriggeredRef.current = false
+      setDeleteSubLoading(false)
+    }
   };
 
 
@@ -878,7 +958,7 @@ export default function ExpensesSettings({ navigation }) {
               ) : (
                 <View style={styles.subEmpty}>
                   <Image source={EmptyExpense} style={{ width: 180, height: 140, marginBottom: 12 }} />
-                  <Text style={{ fontSize: 14, color: "#444", marginBottom: 12, textAlign: "center" }}>
+                  <Text style={{ fontSize: 14,fontFamily:'Gilroy-Regular', color: "#444", marginBottom: 12, textAlign: "center" }}>
                     No Sub Categories added yet for "{subSheetTitle}"
                   </Text>
 
@@ -1015,15 +1095,29 @@ export default function ExpensesSettings({ navigation }) {
                 <Text style={styles.deleteSub}>Are you sure you want to delete this expense?</Text>
 
                 <View style={styles.deleteBtnRow}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowDeleteExpenseConfirm(false)}>
+                  <TouchableOpacity
+                    style={[styles.cancelBtn, deleteCategoryLoading && { opacity: 0.4 }]}
+                    disabled={deleteCategoryLoading}
+                    onPress={() => setShowDeleteExpenseConfirm(false)}
+                  >
                     <Text style={styles.cancelText}>Cancel</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={[styles.deleteBtn, { opacity: 0.4 }]}
-                    //  onPress={deleteExpense}
-                    disabled
+                  <TouchableOpacity
+                    style={[
+                      styles.deleteBtn,
+                      { flexDirection: "row", justifyContent: "center" },
+                      (deleteCategoryLoading || !canDeleteExpense) && { opacity: 0.6 },
+                    ]}
+                    onPress={deleteExpense}
+                    disabled={deleteCategoryLoading || !canDeleteExpense}
                   >
-                    <Text style={styles.deleteBtnText}>Coming soon</Text>
+                    {deleteCategoryLoading && (
+                      <ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} />
+                    )}
+                    <Text style={styles.deleteBtnText}>
+                      {deleteCategoryLoading ? "Deleting..." : "Delete"}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1039,14 +1133,29 @@ export default function ExpensesSettings({ navigation }) {
                 <Text style={styles.deleteSub}>Are you sure you want to delete this sub category?</Text>
 
                 <View style={styles.deleteBtnRow}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowDeleteSubConfirm(false)}>
+                  <TouchableOpacity
+                    style={[styles.cancelBtn, deleteSubLoading && { opacity: 0.4 }]}
+                    disabled={deleteSubLoading}
+                    onPress={() => setShowDeleteSubConfirm(false)}
+                  >
                     <Text style={styles.cancelText}>Cancel</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={[styles.deleteBtn, { opacity: 0.4 }]}
-                  // onPress={deleteSub}
+                  <TouchableOpacity
+                    style={[
+                      styles.deleteBtn,
+                      { flexDirection: "row", justifyContent: "center" },
+                      (deleteSubLoading || !canDeleteExpense) && { opacity: 0.6 },
+                    ]}
+                    onPress={deleteSub}
+                    disabled={deleteSubLoading || !canDeleteExpense}
                   >
-                    <Text style={styles.deleteBtnText}>Coming soon</Text>
+                    {deleteSubLoading && (
+                      <ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} />
+                    )}
+                    <Text style={styles.deleteBtnText}>
+                      {deleteSubLoading ? "Deleting..." : "Delete"}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1104,7 +1213,7 @@ const styles = StyleSheet.create({
 
   headerRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
   backIcon: { width: 20, height: 20, marginRight: 10 },
-  headerTitle: { fontSize: 20, fontWeight: "700", flex: 1 },
+  headerTitle: { fontSize: 20,fontFamily:'Gilroy-Bold', flex: 1 },
 
   topAddBtn: {
     backgroundColor: "#1D5DFF",
@@ -1112,11 +1221,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
   },
-  topAddText: { color: "#fff", fontWeight: "700" },
+  topAddText: { color: "#fff", fontWeight: "700",fontFamily:'Gilroy-Bold' },
 
   emptyContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   emptyImg: { width: 200, height: 160, marginBottom: 10 },
-  emptyTitle: { fontSize: 16, color: "#444", marginBottom: 15 },
+  emptyTitle: { fontSize: 16,fontFamily:'Gilroy-Medium', color: "#444", marginBottom: 15 },
 
   addButtonEmpty: {
     backgroundColor: "#1E45E1",
@@ -1124,7 +1233,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 10,
   },
-  addBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  addBtnText: { color: "#fff", fontSize: 15,fontFamily:'Gilroy-Semibold'},
 
   card: {
     backgroundColor: "#fff",
@@ -1143,6 +1252,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     color: "#111",
+    fontFamily:'Gilroy-Medium',
     fontWeight: "600",
     marginRight: 12,
   },
@@ -1183,7 +1293,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   popupIcon: { width: 18, height: 18, marginRight: 10 },
-  popupText: { fontSize: 15, color: "#000" },
+  popupText: { fontSize: 15, color: "#000",fontFamily:'Gilroy-Medium' },
 
   floatingBtn: {
     position: "absolute",
@@ -1232,15 +1342,16 @@ const styles = StyleSheet.create({
   handleWrapper: { alignItems: "center", paddingVertical: 12 },
   sheetHandle: { width: 50, height: 5, borderRadius: 8, backgroundColor: "#ccc" },
 
-  sheetTitle: { fontSize: 18, fontWeight: "700", marginBottom: 16 },
+  sheetTitle: { fontSize: 18, fontFamily:'Gilroy-Bold', marginBottom: 16 },
 
-  inputLabel: { fontSize: 14, fontWeight: "600", marginBottom: 6 },
+  inputLabel: { fontSize: 14,fontFamily:'Gilroy-Semibold', marginBottom: 6 },
   inputBox: {
     borderWidth: 1,
     borderColor: "#E4E4E7",
     borderRadius: 12,
     padding: 12,
     fontSize: 15,
+    fontFamily:'Gilroy-Regular',
   },
 
   addTypeBtn: {
@@ -1250,7 +1361,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 50,
   },
-  addTypeText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  addTypeText: { color: "#fff", fontSize: 16, fontWeight: "700",fontFamily:'Gilroy-Bold' },
 
   bottomMask: {
     position: "absolute",
@@ -1281,11 +1392,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#1D5DFF",
     marginTop: 4,
-    fontWeight: "700",
+    // fontWeight: "700",
+    fontFamily:'Gilroy-Bold',
     flexShrink: 1,
   },
-  subHeading: { fontSize: 16, fontWeight: "700" },
-  subAddText: { color: "#fff", fontWeight: "700" },
+  subHeading: { fontSize: 16, fontFamily:'Gilroy-Bold' },
+  subAddText: { color: "#fff",fontSize:14,fontFamily:'Gilroy-Bold' },
 
 
 
@@ -1301,7 +1413,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   subText: {
-    fontSize: 14, fontWeight: "600", flex: 1,
+    fontSize: 14, fontFamily:'Gilroy-Semibold', flex: 1,
     marginRight: 12,
   },
 
@@ -1321,14 +1433,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   deleteBox: { width: "90%", backgroundColor: "#fff", padding: 20, borderRadius: 12, alignItems: "center" },
-  deleteTitle: { fontSize: 18, fontWeight: "700", marginBottom: 6 },
-  deleteSub: { color: "#666", marginBottom: 12, textAlign: "center" },
+  deleteTitle: { fontSize: 18, fontWeight: "700",fontFamily:'Gilroy-Bold', marginBottom: 6 },
+  deleteSub: { color: "#666",fontFamily:'Gilroy-Regular', marginBottom: 12, textAlign: "center" },
 
   deleteBtnRow: { flexDirection: "row", width: "100%" },
   cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: "#1D5DFF", marginRight: 8, alignItems: "center" },
-  cancelText: { color: "#1D5DFF", fontWeight: "700" },
+  cancelText: { color: "#1D5DFF", fontWeight: "700",fontFamily:'Gilroy-Bold' },
   deleteBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: "#1D5DFF", alignItems: "center" },
-  deleteBtnText: { color: "#fff", fontWeight: "700" },
+  deleteBtnText: { color: "#fff", fontWeight: "700",fontFamily:'Gilroy-Bold' },
 
 
   /* Global Popup */
@@ -1358,7 +1470,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   popupIcon: { width: 18, height: 18, marginRight: 10 },
-  popupText: { fontSize: 15, color: "#000" },
+  popupText: { fontSize: 15, color: "#000",fontFamily:'Gilroy-Medium' },
 });
 
 
