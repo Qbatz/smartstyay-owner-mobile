@@ -25,7 +25,7 @@ const { width } = Dimensions.get("window");
 const ConsolidatedViewInvoice = ({ }) => {
 
 
-      const { getParticularHostelDetails, PGDetails } = useContext(PGContext);
+    const { getParticularHostelDetails, PGDetails } = useContext(PGContext);
     const { activeHostelId, } = useContext(CommonContexts);
     const { consolidatedInvoiceList, consolidateInvoice } = UseSetting()
     const [statusSheetOpen, setStatusSheetOpen] = useState(false)
@@ -33,15 +33,15 @@ const ConsolidatedViewInvoice = ({ }) => {
     const [tempFloor, setTempFloor] = useState([])
     const [showFloorFilter, setShowFloorFilter] = useState(false)
     const [loading, setLoading] = useState(false)
-    const [showCommonFilter,setShowCommonFilter]=useState(false)
+    const [showCommonFilter, setShowCommonFilter] = useState(false)
     // { bed, roomName, floorName } of the tapped tenant — opens the details sheet.
     const [selectedTenant, setSelectedTenant] = useState(null)
     const [appliedCommon, setAppliedCommon] = useState({
         search: "", startDate: null, endDate: null, period: null, includeFullyPaid: false,
-        
+
     })
 
-    
+
 
     console.log("ConsolidatedInv", consolidateInvoice)
 
@@ -52,8 +52,8 @@ const ConsolidatedViewInvoice = ({ }) => {
         canDeleteModule: canDeleteReports,
     } = useHasPermission("Reports")
 
-     const isValidSubscription = PGDetails?.isSubscriptionActive;
-     const isExportAllow = isValidSubscription && canReadReports;
+    const isValidSubscription = PGDetails?.isSubscriptionActive;
+    const isExportAllow = isValidSubscription && canReadReports;
 
     const fetchConsolidatedReports = async () => {
         setLoading(true)
@@ -221,76 +221,77 @@ const ConsolidatedViewInvoice = ({ }) => {
                     renderItem={(rooms) => {
 
                         if (rooms.item?.__type === "summary") return (
-                <LinearGradient
-                    colors={["#FFFFFF", "#E7F1FF"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.summaryCard}
-                >
-                    <View style={styles.cardTopRow}>
-                        <View style={styles.cardContent}>
-                            <Text style={styles.cardTitle}>Total Pending</Text>
+                            <LinearGradient
+                                colors={["#FFFFFF", "#E7F1FF"]}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                                style={styles.summaryCard}
+                            >
+                                <View style={styles.cardTopRow}>
+                                    <View style={styles.cardContent}>
+                                        <Text style={styles.cardTitle}>Total Pending</Text>
 
-                            <Text style={[styles.cardValue,]}>
-                                ₹
+                                        <Text style={[styles.cardValue,]}>
+                                            ₹
 
-                                <AnimatedNumber value={consolidateInvoice?.invoiceHeader?.totalAmount} />
-                            </Text>
-                        </View>
+                                            <AnimatedNumber value={consolidateInvoice?.invoiceHeader?.totalAmount} />
+                                        </Text>
+                                    </View>
 
-                        <View style={styles.gapLine} />
+                                    <View style={styles.gapLine} />
 
-                        <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                            <View style={styles.subcard}>
-                                <Text style={styles.subText}>Tenants</Text>
-                                <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.totalTenants || "N/A"}</Text>
-                            </View>
+                                    <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                        <View style={styles.subcard}>
+                                            <Text style={styles.subText}>Tenants</Text>
+                                            <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.totalTenants || "N/A"}</Text>
+                                        </View>
 
-                            <View style={styles.subcard}>
-                                <Text style={styles.subText}>Invoices</Text>
-                                <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.totalInvoices || "N/A"}</Text>
-                            </View>
+                                        <View style={styles.subcard}>
+                                            <Text style={styles.subText}>Invoices</Text>
+                                            <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.totalInvoices || "N/A"}</Text>
+                                        </View>
 
-                            <View style={styles.subcard}>
-                                <Text style={styles.subText}>Overdue</Text>
-                                <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.overdueInvoicesCount}</Text>
-                            </View>
-                        </View>
+                                        <View style={styles.subcard}>
+                                            <Text style={styles.subText}>Overdue</Text>
+                                            <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.overdueInvoicesCount}</Text>
+                                        </View>
+                                    </View>
 
 
-                    </View>
-                </LinearGradient>
+                                </View>
+                            </LinearGradient>
                         );
 
                         if (rooms.item?.__type === "filters") return (
-                <View style={styles.stickyFilterRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center',}}>
-                    <TouchableOpacity style={styles.filterBox}
-                        onPress={() => setStatusSheetOpen(true)}>
-                        <Text>Status</Text>
-                        <Image
-                            source={DownArrow}
-                            style={{ width: 14, height: 14, marginLeft: 5 }}
-                        />
-                    </TouchableOpacity>
+                            <View style={styles.stickyFilterRow}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', }}>
+                                    <TouchableOpacity style={styles.filterBox}
+                                        onPress={() => setStatusSheetOpen(true)}>
+                                        <Text>Status</Text>
+                                        <Image
+                                            source={DownArrow}
+                                            style={{ width: 14, height: 14, marginLeft: 5 }}
+                                        />
+                                    </TouchableOpacity>
 
-                    <TouchableOpacity style={[styles.filterBox, { marginLeft: 8 }]}
-                        onPress={() => setShowFloorFilter(true)}>
-                        <Text>Floor</Text>
-                        <Image
-                            source={DownArrow}
-                            style={{ width: 14, height: 14, marginLeft: 5 }}
-                        />
-                    </TouchableOpacity>
-                    </View>
+                                    <TouchableOpacity style={[styles.filterBox, { marginLeft: 8 }]}
+                                        onPress={() => setShowFloorFilter(true)}>
+                                        <Text>Floor</Text>
+                                        <Image
+                                            source={DownArrow}
+                                            style={{ width: 14, height: 14, marginLeft: 5 }}
+                                        />
+                                    </TouchableOpacity>
+                                </View>
 
-                    <TouchableOpacity style={{borderWidth:1,borderColor:"#E2E2E2",borderRadius:10,
-                        paddingVertical:4,paddingHorizontal:8
-                    }}
-                    onPress={()=>setShowCommonFilter(true)}>
-                        <Image source={FilterIcon} style={{width:20,height:20}}/>
-                    </TouchableOpacity>
-                </View>
+                                <TouchableOpacity style={{
+                                    borderWidth: 1, borderColor: "#E2E2E2", borderRadius: 10,
+                                    paddingVertical: 4, paddingHorizontal: 8
+                                }}
+                                    onPress={() => setShowCommonFilter(true)}>
+                                    <Image source={FilterIcon} style={{ width: 20, height: 20 }} />
+                                </TouchableOpacity>
+                            </View>
                         );
 
                         return (
@@ -323,35 +324,51 @@ const ConsolidatedViewInvoice = ({ }) => {
                                                                     floorName: rooms.item?.floorName,
                                                                 })}>
 
-                                                                <View>
+                                                                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 10 }}>
 
-                                                                    <Text style={{ fontSize: 16, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds.item?.tenantName}</Text>
-                                                                    <View style={{ flexDirection: 'row', marginTop: 5, alignItems: 'center' }}>
-                                                                        <View style={styles.stayDetailSeg}>
-                                                                            <Image source={DoorIcon} style={styles.iconsstyle} />
-                                                                            <Text style={styles.stayDetailTxt}>{i.item?.roomName}</Text>
+                                                                    <View style={{
+                                                                        width: 45, height: 45, backgroundColor: '#eef2fe', alignItems: 'center',
+                                                                        justifyContent: 'center', borderRadius: 22.5, marginRight: 7, overflow: 'hidden'
+                                                                    }}>
+                                                                        {beds?.item?.tenantProfilePic ?
+                                                                            <Image
+                                                                                source={typeof beds?.item?.tenantProfilePic === 'string'
+                                                                                    ? { uri: beds?.item?.tenantProfilePic }
+                                                                                    : beds?.item?.tenantProfilePic}
+                                                                                style={{ width: 45, height: 45, borderRadius: 22.5 }} />
+                                                                            : <Text style={{ fontSize: 16, fontFamily: 'Gilroy-Bold' }}>
+                                                                                {beds?.item?.tenantInitials}</Text>}
+                                                                    </View>
+
+                                                                    <View style={{ flex: 1 }}>
+                                                                        <Text numberOfLines={1} style={{ fontSize: 16, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds.item?.tenantName}</Text>
+                                                                        <View style={{ flexDirection: 'row', marginTop: 5, alignItems: 'center' }}>
+                                                                            <View style={[styles.stayDetailSeg, { flexShrink: 1 }]}>
+                                                                                <Image source={DoorIcon} style={styles.iconsstyle} />
+                                                                                <Text numberOfLines={1} style={[styles.stayDetailTxt, { flexShrink: 1 }]}>{i.item?.roomName}</Text>
+                                                                            </View>
+
+                                                                            <View style={[styles.stayDetailSeg, { marginLeft: 6, flexShrink: 1 }]}>
+                                                                                <Image source={BedIcon} style={styles.iconsstyle} />
+                                                                                <Text numberOfLines={1} style={[styles.stayDetailTxt, { flexShrink: 1 }]}>{beds.item?.bedName}</Text>
+                                                                            </View>
+
+                                                                            <Text style={[styles.statusTxt,
+                                                                            {
+                                                                                color: beds.item?.status === "Pending" ? "#E02D2D" : "#D98500",
+                                                                                backgroundColor: beds.item?.status === "Pending" ? "#FFF5F5" : "#FFF4E0"
+                                                                            }
+                                                                            ]}>
+
+                                                                                {beds.item?.status}</Text>
                                                                         </View>
-
-                                                                        <View style={[styles.stayDetailSeg, { marginLeft: 6 }]}>
-                                                                            <Image source={BedIcon} style={styles.iconsstyle} />
-                                                                            <Text style={styles.stayDetailTxt}>{beds.item?.bedName}</Text>
-                                                                        </View>
-
-                                                                        <Text style={[styles.statusTxt,
-                                                                        {
-                                                                            color: beds.item?.status === "Pending" ? "#E02D2D" : "#D98500",
-                                                                            backgroundColor: beds.item?.status === "Pending" ? "#FFF5F5" : "#FFF4E0"
-                                                                        }
-                                                                        ]}>
-
-                                                                            {beds.item?.status}</Text>
                                                                     </View>
                                                                 </View>
 
-                                                                <View>
+                                                                <View style={{ alignItems: 'flex-end' }}>
 
                                                                     <Text style={{ fontSize: 17, fontFamily: 'Gilroy-Semibold', color: '#222222' }}>{beds?.item?.totalPendingAmount}</Text>
-                                                                    <Text style={styles.ivcTxt}>{beds.item?.invoiceCount} invoice</Text>
+                                                                    <Text style={styles.ivcTxt}>{beds.item?.invoiceCount} {beds.item?.invoiceCount === 1 ? 'invoice' : 'invoices'}</Text>
 
                                                                 </View>
 
@@ -371,18 +388,18 @@ const ConsolidatedViewInvoice = ({ }) => {
 
                     }} />
 
-             {/* {activeTab === "List View" && ( */}
-                     <View style={styles.exportWrapper}>
-                       <TouchableOpacity
-                         style={[styles.exportBtn, !isExportAllow && { opacity: 0.4 }]}
-                         disabled={!isExportAllow}
-                         // style={styles.exportBtn}
-                         onPress={openExportPage}
-                         >
-                         <Text style={styles.exportText}>Export PDF</Text>
-                       </TouchableOpacity>
-                     </View>
-                     {/* )} */}
+                {/* {activeTab === "List View" && ( */}
+                <View style={styles.exportWrapper}>
+                    <TouchableOpacity
+                        style={[styles.exportBtn, !isExportAllow && { opacity: 0.4 }]}
+                        disabled={!isExportAllow}
+                        // style={styles.exportBtn}
+                        onPress={openExportPage}
+                    >
+                        <Text style={styles.exportText}>Export PDF</Text>
+                    </TouchableOpacity>
+                </View>
+                {/* )} */}
 
                 <FilterBottomSheet
                     visible={statusSheetOpen}
@@ -408,14 +425,14 @@ const ConsolidatedViewInvoice = ({ }) => {
                         //   setBillsPage(1)
                         //   setHasMoreBills(true)
 
-                          await fetchConsolidatedReports();
+                        await fetchConsolidatedReports();
                     }}
 
                     onApply={async () => {
                         //   setBillStatus(tempStatus);
                         setStatusSheetOpen(false);
 
-                          await applyTopFilter();
+                        await applyTopFilter();
                     }}
 
                     onClose={() => setStatusSheetOpen(false)}
@@ -606,7 +623,7 @@ const styles = StyleSheet.create({
     statusTxt: {
         fontSize: 11, fontFamily: 'Gilroy-Medium',
         marginLeft: 8, paddingVertical: 2, paddingHorizontal: 6,
-        borderRadius: 8
+        borderRadius: 8, overflow: 'hidden'
     },
     filterBox: {
         borderWidth: 1, borderColor: '#E2E2E2',
@@ -658,51 +675,51 @@ const styles = StyleSheet.create({
         fontFamily: 'Gilroy-Semibold',
     },
     sheetOverlay: {
-    position: "absolute",
-    top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "flex-end",
-    zIndex: 9999,
-  },
-  bottomSheet: {
-    backgroundColor: "#fff",
-    padding: 20,
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
-  },
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: "rgba(0,0,0,0.4)",
+        justifyContent: "flex-end",
+        zIndex: 9999,
+    },
+    bottomSheet: {
+        backgroundColor: "#fff",
+        padding: 20,
+        borderTopLeftRadius: 25,
+        borderTopRightRadius: 25,
+    },
 
-  transactionSheet: {
-    backgroundColor: "#fff",
-    padding: 20,
-    borderTopLeftRadius: 25,
-    borderTopRightRadius: 25,
-    paddingBottom: 30,
-    minHeight: 400,
-  },
-  exportWrapper: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 3,
-    paddingBottom: 45, // 🔥 Android navigation bar safe
-    backgroundColor: "#fff",
-  },
+    transactionSheet: {
+        backgroundColor: "#fff",
+        padding: 20,
+        borderTopLeftRadius: 25,
+        borderTopRightRadius: 25,
+        paddingBottom: 30,
+        minHeight: 400,
+    },
+    exportWrapper: {
+        position: "absolute",
+        bottom: 0,
+        left: 0,
+        right: 0,
+        paddingHorizontal: 3,
+        paddingBottom: 45, // 🔥 Android navigation bar safe
+        backgroundColor: "#fff",
+    },
 
-  exportBtn: {
-    backgroundColor: "#1D4ED8",
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
+    exportBtn: {
+        backgroundColor: "#1D4ED8",
+        borderRadius: 12,
+        paddingVertical: 14,
+        alignItems: "center",
+    },
 
 
 
-  exportText: {
-    color: "#fff",
-    fontWeight: "600",
-    fontSize: 15,
-  },
+    exportText: {
+        color: "#fff",
+        fontWeight: "600",
+        fontSize: 15,
+    },
 
 
 })
