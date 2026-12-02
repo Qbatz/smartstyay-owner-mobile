@@ -34,11 +34,12 @@ export const EMPTY_CONSOLIDATED_FILTERS = {
 };
 
 // Period items can come as strings or objects — read them defensively.
-const periodValue = (p) => (typeof p === "object" ? p?.key ?? p?.type ?? p?.value ?? p?.label : p);
-const periodLabel = (p) => (typeof p === "object" ? p?.label ?? p?.name ?? String(periodValue(p)) : String(p));
+// Exported: InvoiceRegister's header "Select Month" uses them for the Consolidated tab.
+export const periodValue = (p) => (typeof p === "object" ? p?.key ?? p?.type ?? p?.value ?? p?.label : p);
+export const periodLabel = (p) => (typeof p === "object" ? p?.label ?? p?.name ?? String(periodValue(p)) : String(p));
 
 // Fill From/To when a period chip is picked (same ranges as InvoiceRegister).
-const rangeForPeriod = (label = "") => {
+export const rangeForPeriod = (label = "") => {
   const l = String(label).toLowerCase().replace(/[_-]/g, " ");
   const F = "YYYY-MM-DD";
   if (l.includes("today")) {
