@@ -25,14 +25,16 @@ const toColumns = (tableColumns = [], tableHeaders = []) => {
     const source = tableColumns?.length ? tableColumns : tableHeaders;
     return (source || []).map((c, index) => {
         if (typeof c !== "object" || c === null) {
-            return { key: String(c), label: String(c), locked: false, checked: true };
+            return { key: String(c), label: String(c), locked: false, checked: true, order: index + 1 };
         }
         const label = c.label ?? c.header ?? c.title ?? c.name ?? tableHeaders?.[index] ?? `Column ${index + 1}`;
         return {
-            key: String(c.key ?? c.field ?? c.columnKey ?? c.value ?? c.name ?? label),
+            // key = the API fieldName, sent back in tableColumns
+            key: String(c.fieldName ?? c.key ?? c.field ?? c.columnKey ?? c.value ?? c.name ?? label),
             label,
             locked: !!(c.isLocked ?? c.locked ?? c.mandatory ?? c.isMandatory ?? c.fixed ?? c.isFixed ?? c.disabled),
-            checked: c.selected ?? c.checked ?? c.isSelected ?? c.visible ?? true,
+            checked: c.isSelected ?? c.selected ?? c.checked ?? c.visible ?? true,
+            order: c.order ?? index + 1,
         };
     });
 };
@@ -145,6 +147,13 @@ const ExportConsolidatedView = () => {
                 includeGrandTotal: grandTotal,
                 includeHostelName: showPropertyName,
                 isPaginated: false,
+                // Every column with its tick state — the PDF shows only isSelected: true.
+                // Locked columns are always included.
+                tableColumns: columns.map(c => ({
+                    fieldName: c.key,
+                    isSelected: c.locked ? true : !!c.checked,
+                    order: c.order,
+                })),
             });
 
             if (res?.success && res?.url) {

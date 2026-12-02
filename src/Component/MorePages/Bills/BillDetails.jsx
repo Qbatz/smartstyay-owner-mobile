@@ -617,16 +617,16 @@ const BillDetailsSheet = ({
   // const isDiscounted = BillPdfdetails?.invoiceInfo?.discountAmount > 0;
 
 
-  // const handleApplyInvoice = async () => {
-  //   navigation.navigate("BookingtoDiscount", {
-  //     source: "bill",
-  //     invoiceType: "advance",
-  //   })
-  //   const res = await GetInitializeAdvanceRedeem({
-  //     hostelId: activeHostelId,
-  //     advanceInvoiceId: selectedBill?.invoiceId,
-  //   });
-  // }
+  const handleApplyInvoice = async () => {
+    navigation.navigate("BookingtoDiscount", {
+      source: "bill",
+      invoiceType: "advance",
+    })
+    const res = await GetInitializeAdvanceRedeem({
+      hostelId: activeHostelId,
+      advanceInvoiceId: selectedBill?.invoiceId,
+    });
+  }
 
   // Advance invoice
   // const handleAdvanceApplyInvoices = async () => {
@@ -806,8 +806,6 @@ const BillDetailsSheet = ({
       setSpinnerLoader(false)
     }
   }
-
-
 
 
 
@@ -2638,7 +2636,7 @@ const BillDetailsSheet = ({
               )}
 
 
-            {/* {showApplyToInvoices && (
+            {showApplyToInvoices && (
               <TouchableOpacity
                 style={styles.popupRow}
                 onPress={handleApplyInvoice}
@@ -2657,7 +2655,7 @@ const BillDetailsSheet = ({
                   Apply to Invoices
                 </Text>
               </TouchableOpacity>
-            )} */}
+            )}
 
 
             {/* {showAdjustWithAdvance && (

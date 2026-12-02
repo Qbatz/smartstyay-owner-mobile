@@ -13,6 +13,7 @@ import FilterIcon from "../../../Assets/Images/filter.png";
 import EmptyState from "../../../Assets/Images/Empty_state.png";
 import dayjs from "dayjs";
 import ConsolidatedFilterSheet, { EMPTY_CONSOLIDATED_FILTERS } from "./ConsolidatedFilterSheet";
+import ConsolidatedTenantSheet from "./ConsolidatedTenantSheet";
 import { PGContext } from "../../../Context/PGContext";
 import { useNavigation } from "@react-navigation/native";
 
@@ -33,6 +34,8 @@ const ConsolidatedViewInvoice = ({ }) => {
     const [showFloorFilter, setShowFloorFilter] = useState(false)
     const [loading, setLoading] = useState(false)
     const [showCommonFilter,setShowCommonFilter]=useState(false)
+    // { bed, roomName, floorName } of the tapped tenant — opens the details sheet.
+    const [selectedTenant, setSelectedTenant] = useState(null)
     const [appliedCommon, setAppliedCommon] = useState({
         search: "", startDate: null, endDate: null, period: null, includeFullyPaid: false,
         
@@ -226,7 +229,7 @@ const ConsolidatedViewInvoice = ({ }) => {
                 >
                     <View style={styles.cardTopRow}>
                         <View style={styles.cardContent}>
-                            <Text style={styles.cardTitle}>car</Text>
+                            <Text style={styles.cardTitle}>Total Pending</Text>
 
                             <Text style={[styles.cardValue,]}>
                                 ₹
@@ -240,17 +243,17 @@ const ConsolidatedViewInvoice = ({ }) => {
                         <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                             <View style={styles.subcard}>
                                 <Text style={styles.subText}>Tenants</Text>
-                                <Text style={styles.subvalueTxt}>7</Text>
+                                <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.totalTenants || "N/A"}</Text>
                             </View>
 
                             <View style={styles.subcard}>
                                 <Text style={styles.subText}>Invoices</Text>
-                                <Text style={styles.subvalueTxt}>9</Text>
+                                <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.totalInvoices || "N/A"}</Text>
                             </View>
 
                             <View style={styles.subcard}>
                                 <Text style={styles.subText}>Overdue</Text>
-                                <Text style={styles.subvalueTxt}>7</Text>
+                                <Text style={styles.subvalueTxt}>{consolidateInvoice?.invoiceHeader?.overdueInvoicesCount}</Text>
                             </View>
                         </View>
 
@@ -311,7 +314,14 @@ const ConsolidatedViewInvoice = ({ }) => {
 
                                                     return (
                                                         <>
-                                                            <TouchableOpacity style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, alignItems: 'center' }}>
+                                                            <TouchableOpacity
+                                                                style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, alignItems: 'center' }}
+                                                                activeOpacity={0.7}
+                                                                onPress={() => setSelectedTenant({
+                                                                    bed: beds.item,
+                                                                    roomName: i.item?.roomName,
+                                                                    floorName: rooms.item?.floorName,
+                                                                })}>
 
                                                                 <View>
 
@@ -475,6 +485,11 @@ const ConsolidatedViewInvoice = ({ }) => {
                     }}
                     onResetAll={resetAllFilters}
                     onClose={() => setShowCommonFilter(false)}
+                />
+
+                <ConsolidatedTenantSheet
+                    tenant={selectedTenant}
+                    onClose={() => setSelectedTenant(null)}
                 />
 
 
