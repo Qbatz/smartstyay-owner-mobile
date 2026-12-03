@@ -70,6 +70,7 @@ export default function AmenitySettings({ navigation }) {
   const insets = useSafeAreaInsets();
 
   const { activeHostelId } = useContext(CommonContexts);
+  const hasActiveHostel = Boolean(activeHostelId);
 
   const {
     amenities,
@@ -213,6 +214,8 @@ export default function AmenitySettings({ navigation }) {
   ).current;
 
   const openSheet = (edit = false, item = null) => {
+    if (!hasActiveHostel) return;
+
     sheetY.setValue(700);
     setIsEdit(edit);
 
@@ -1014,9 +1017,9 @@ export default function AmenitySettings({ navigation }) {
         type={modalType}
       />
 
-      {loading && <Loader />}
+      {hasActiveHostel && loading && <Loader />}
 
-      <View style={[styles.container, { backgroundColor: showSheet || showAssign ? "transparent" : "#fff" }]}>
+      <View style={[styles.container, { backgroundColor: hasActiveHostel && (showSheet || showAssign) ? "transparent" : "#fff" }]}>
         <View style={styles.headerRow}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Image source={ArrowLeft} style={styles.backIcon} />
@@ -1025,7 +1028,7 @@ export default function AmenitySettings({ navigation }) {
         </View>
 
         {/* ROLE BASED EMPTY STATE */}
-        {!canReadAmenities && !loading && (
+        {hasActiveHostel && !canReadAmenities && !loading && (
           <View style={styles.emptyContainer}>
             <Image source={EmptyAmenity} style={styles.emptyImg} />
             <Text style={styles.emptyTitle}>
@@ -1034,9 +1037,9 @@ export default function AmenitySettings({ navigation }) {
           </View>
         )}
 
-        {canReadAmenities && (
+        {(!hasActiveHostel || canReadAmenities) && (
           <View style={{ flex: 1 }}>
-            {!loading && amenities.length === 0 ? (
+            {!hasActiveHostel || (!loading && amenities.length === 0) ? (
               <View style={styles.emptyContainer}>
                 <Image source={EmptyAmenity} style={styles.emptyImg} />
                 <Text style={styles.emptyTitle}>No Amenities are there!</Text>
@@ -1045,9 +1048,9 @@ export default function AmenitySettings({ navigation }) {
                   //  style={styles.addButtonEmpty} 
                   style={[
                     styles.addButtonEmpty,
-                    !canWriteAmenities && { opacity: 0.4 }
+                    (!hasActiveHostel || !canWriteAmenities) && { opacity: 0.4 }
                   ]}
-                  disabled={!canWriteAmenities}
+                  disabled={!hasActiveHostel || !canWriteAmenities}
                   onPress={handleShowAmenity}>
                   <Text style={styles.addBtnText}>+  Add Amenity</Text>
                 </TouchableOpacity>
@@ -1061,7 +1064,7 @@ export default function AmenitySettings({ navigation }) {
               />
             )}
 
-            {!loading && amenities.length > 0 && (
+            {hasActiveHostel && !loading && amenities.length > 0 && (
               <TouchableOpacity
                 style={[
                   styles.floatingBtn,
@@ -1076,7 +1079,7 @@ export default function AmenitySettings({ navigation }) {
         )}
 
       </View>
-      {showMenu && (
+      {hasActiveHostel && showMenu && (
         <TouchableWithoutFeedback onPress={() => setShowMenu(false)}>
           <View style={styles.menuOverlay}>
 
@@ -1139,7 +1142,7 @@ export default function AmenitySettings({ navigation }) {
 
 
 
-      {showDeleteConfirm && (
+      {hasActiveHostel && showDeleteConfirm && (
         <Modal transparent visible animationType="fade">
           <View style={styles.deleteOverlay}>
             <View style={styles.deleteBox}>
@@ -1159,7 +1162,7 @@ export default function AmenitySettings({ navigation }) {
         </Modal>
       )}
 
-      {showSheet && (
+      {hasActiveHostel && showSheet && (
         <View style={styles.sheetOverlay} pointerEvents="box-none">
           <TouchableWithoutFeedback onPress={closeSheet}>
             <View style={styles.sheetOverlayDim} />
@@ -1258,7 +1261,7 @@ export default function AmenitySettings({ navigation }) {
         </View>
       )}
 
-      {showAssign && (
+      {hasActiveHostel && showAssign && (
         <View style={styles.sheetOverlay} pointerEvents="box-none">
           <TouchableWithoutFeedback onPress={closeAssign}>
             <View style={styles.sheetOverlayDim} />
