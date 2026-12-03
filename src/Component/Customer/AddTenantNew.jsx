@@ -4619,12 +4619,12 @@ export default function AddTenantNewform({ navigation, route }) {
                                     /> */}
 
                                     <InputComponent
-                                        type="name"
+                                        type="alphaNumeric"
                                         value={basicDetails.firstName}
                                         onFocus={(e) => scrollInputIntoView(e)}
                                         onChangeText={(t) => {
-                                            const onlyLetters = t.replace(/[^a-zA-Z\s]/g, "");
-                                            setBasicDetails({ ...basicDetails, firstName: onlyLetters });
+                                            const cleanText = t.replace(/[^a-zA-Z0-9 ]/g, "");
+                                            setBasicDetails({ ...basicDetails, firstName: cleanText });
                                             setNameError("")
                                         }}
                                         placeholder="Enter First Name"
@@ -4645,11 +4645,11 @@ export default function AddTenantNewform({ navigation, route }) {
                                     /> */}
 
                                     <InputComponent
-                                        type="name"
+                                        type="alphaNumeric"
                                         value={basicDetails.lastName}
                                         onChangeText={(t) => {
-                                            const onlyLetters = t.replace(/[^a-zA-Z\s]/g, "");
-                                            setBasicDetails({ ...basicDetails, lastName: onlyLetters });
+                                            const cleanText = t.replace(/[^a-zA-Z0-9 ]/g, "");
+                                            setBasicDetails({ ...basicDetails, lastName: cleanText });
                                         }}
                                         onFocus={(e) => scrollInputIntoView(e)}
                                         placeholder="Enter Last Name"

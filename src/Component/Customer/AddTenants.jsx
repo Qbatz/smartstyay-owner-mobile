@@ -605,7 +605,7 @@ export default function AddTenant() {
                             /> */}
 
                             <InputComponent
-                                type="name"
+                                type="alphaNumeric"
                                 value={basicDetails.firstName}
                                 onChangeText={(t) => {
                                     setBasicDetails(prev => ({
@@ -621,7 +621,7 @@ export default function AddTenant() {
                             {nameError && <ErrorMessage message={nameError} type="error" />}
                             <Text style={[styles.label, { marginTop: 12 }]}>Last Name</Text>
                             <InputComponent
-                                type="name"
+                                type="alphaNumeric"
                                 value={basicDetails.lastName}
                                 onChangeText={(t) => {
                                     setBasicDetails(prev => ({
